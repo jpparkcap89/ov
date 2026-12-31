@@ -201,8 +201,7 @@
     // 영상 관리: 등록한 영상의 내용 수정·삭제·추천 표시와 분류 관리. #/manage/영상ID로 열면 그 영상의 수정 화면부터 보여 줍니다
     manage: function (id) {
       if (!API.isAdmin()) { pages.admin(); return; }
-      main.innerHTML = '<section class="sec first"><p class="kicker">MANAGE</p><h1 class="ttl">🗂️ 영상 관리</h1><div class="glass find"><label class="sr" for="mq">등록한 영상 검색</label><input class="in" id="mq" type="search" placeholder="제목, 분류로 등록한 영상 검색" autocomplete="off"></div><div id="work"></div><p class="found" id="mn" role="status"></p><div class="glass manage" id="mg">불러오는 중입니다…</div></section>' + (API.demo ? '' : '<section class="sec"><p class="kicker">ENTRANCE</p><h2>🔑 입장 비밀번호</h2><form class="glass find" id="vf"><label class="sr" for="vpw">새 입장 비밀번호</label><input class="in" id="vpw" type="password" minlength="4" maxlength="50" autocomplete="new-password" placeholder="방문자에게 알려 줄 새 비밀번호 (4자 이상)" required><button class="btn">저장</button></form><p class="found" id="vs" role="status"></p></section>') + '<section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
-      if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
+      main.innerHTML = '<section class="sec first"><p class="kicker">MANAGE</p><h1 class="ttl">🗂️ 영상 관리</h1><div class="glass find"><label class="sr" for="mq">등록한 영상 검색</label><input class="in" id="mq" type="search" placeholder="제목, 분류로 등록한 영상 검색" autocomplete="off"></div><div id="work"></div><p class="found" id="mn" role="status"></p><div class="glass manage" id="mg">불러오는 중입니다…</div></section>' + (API.demo ? '' : '<section class="sec"><p class="kicker">ENTRANCE</p><h2>🔑 입장 비밀번호</h2><form class="glass find" id="vf"><label class="sr" for="vpw">새 입장 비밀번호</label><input class="in" id="vpw" type="password" minlength="4" maxlength="50" autocomplete="new-password" placeholder="방문자에게 알려 줄 새 비밀번호 (4자 이상)" required><button class="btn">저장</button></form><p class="found" id="vs" role="status"></p></section>') + '<section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div></section>';
       $('#mq').oninput = filterRows;
       if ($('#vf')) {
         var vs = $('#vs'), tell = function (set) { vs.textContent = set ? '방문자는 정해 둔 입장 비밀번호로 들어옵니다. 새로 저장하면 이미 들어온 방문자도 다시 입력해야 합니다.' : '아직 방문자용 비밀번호가 없어 관리자 비밀번호로만 들어올 수 있습니다. 여기서 정해 주세요.'; };
@@ -549,6 +548,7 @@
     document.title = '온라인 영상관';
     $('[data-p=saver]').hidden = !SAVER || !API.isAdmin();
     $('[data-p=manage]').hidden = !API.isAdmin();
+    $('#out').hidden = API.demo || !API.isAdmin();
     document.documentElement.classList.toggle('in-saver', name === 'saver');
     document.documentElement.classList.remove('saver-fill');
     setMenu(name === 'watch' ? 'videos' : name);
@@ -593,6 +593,14 @@
   }
   window.addEventListener('ov-locked', function () { if (!root.classList.contains('locked')) gate('다시 입장해 주세요. 시간이 지났거나 비밀번호가 바뀌었습니다.'); });
   window.addEventListener('hashchange', function () { if (root.classList.contains('locked')) return; route(); window.scrollTo(0, 0); });
+  // 관리자만 로그아웃합니다. 입장은 그대로라 영상은 계속 볼 수 있습니다
+  $('#out').onclick = function () {
+    if (UP && !UP.info) { fail(new Error('파일을 올리는 중입니다. 다 올라간 뒤에 로그아웃해 주세요.')); return; }
+    API.logout(); adminRows = null; UP = null;
+    if (!API.canView()) { gate(); return; }
+    if (/^#\/(admin|manage|saver)/.test(location.hash)) location.hash = '#/'; else route();
+    toast.show('로그아웃했습니다');
+  };
   $('#demo').hidden = !API.demo;
   if (API.canView()) start(); else gate();
 })();
