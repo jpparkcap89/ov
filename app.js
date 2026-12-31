@@ -162,7 +162,7 @@
       main.innerHTML = '<h1 class="sr">링크 저장소</h1><iframe class="saver" title="링크 저장소" src="' + esc(SAVER) + '" allow="autoplay; fullscreen; picture-in-picture; clipboard-read; clipboard-write" allowfullscreen></iframe>';
       document.title = '링크 저장소 · 온라인 영상관';
     },
-    admin: function () {
+    admin: function (_, q) {
       if (!API.isAdmin()) {
         main.innerHTML = '<!-- Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 --><section class="u228-c gate"><div class="u228-in"><h2>🔐 관리자 비밀번호를 입력해 주세요</h2><form id="lf"><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="le" role="alert"></p><button class="btn">들어가기</button><p class="hint">영상을 등록하고 관리하는 화면입니다. 시청만 하실 때는 로그인하지 않아도 됩니다.</p></form></div></section>';
         $('#lf').onsubmit = async function (e) {
@@ -197,6 +197,9 @@
         b.disabled = false;
       };
       paintUp(); if (UP && UP.info) openUp();
+      // 링크 저장소에서 넘어온 영상이면 주소를 넣고 바로 초안을 만듭니다
+      var from = q && q.get('drive');
+      if (from && DRIVE_ID.test(from)) { history.replaceState(null, '', '#/admin'); $('#url').value = 'https://drive.google.com/file/d/' + from + '/view'; $('#uf').requestSubmit(); }
     },
     // 영상 관리: 등록한 영상의 내용 수정·삭제·추천 표시와 분류 관리. #/manage/영상ID로 열면 그 영상의 수정 화면부터 보여 줍니다
     manage: function (id) {
@@ -536,10 +539,12 @@
   }
 
   /* ── 이동과 불러오기 ── */
-  var SAVER = (window.APP_CONFIG || {}).SAVER_URL || '';
+  var DRIVE_ID = /^[\w-]{20,80}$/, SAVER = (window.APP_CONFIG || {}).SAVER_URL || '';
   window.addEventListener('message', function (e) { // 아이폰에서 링크 저장소의 영상을 화면 가득 펼칠 때
     var f = $('.saver');
-    if (f && e.source === f.contentWindow && e.origin === new URL(SAVER).origin && e.data && e.data.linkSaver === 'fill') document.documentElement.classList.toggle('saver-fill', !!e.data.on);
+    if (!f || e.source !== f.contentWindow || e.origin !== new URL(SAVER).origin || !e.data) return;
+    if (e.data.linkSaver === 'register' && DRIVE_ID.test(e.data.id)) location.hash = '#/admin?drive=' + e.data.id;
+    if (e.data.linkSaver === 'fill') document.documentElement.classList.toggle('saver-fill', !!e.data.on);
   });
   function route() {
     var h = (location.hash || '#/').slice(2), q = h.split('?'), p = q[0].split('/'), name = p[0] || 'home';
