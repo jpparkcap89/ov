@@ -1,6 +1,6 @@
 # 온라인 영상관
 
-YouTube와 구글 드라이브 영상을 모아 보는 사이트입니다. 주소: https://ov.cap89.com
+YouTube와 구글 드라이브 영상을 모아 보는 사이트입니다. 주소: https://movie.cap89.com
 
 - 화면: 이 저장소의 GitHub Pages (`main` 브랜치 최상위)
 - 백엔드·데이터: Apps Script와 구글 시트 '동영상 저장소' (`backend/`)
