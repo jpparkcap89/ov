@@ -88,12 +88,12 @@
   var pages = {
     home: function () {
       if (!S.loaded) { main.innerHTML = LOAD; return; }
-      var head = '<section class="hero"><span class="eyebrow">✨ YouTube · 구글 드라이브 영상 모음</span><h1>보고 싶은 영상, <br><span class="grad">한곳에서 이어 봅니다.</span></h1></section>';
+      // 맨 위: 분류로 찾기 (영상이 있는 분류만 작게)
+      var head = '<h1 class="sr">온라인 영상관</h1>' + (S.videos.length ? '<nav class="chips quick" aria-label="분류로 찾기">' + S.cats.map(function (c) { var n = S.videos.filter(function (x) { return x.category === c.name; }).length; return n ? '<a class="chip" href="#/videos?cat=' + encodeURIComponent(c.name) + '"><span aria-hidden="true">' + esc(c.emoji) + '</span>' + esc(c.name) + '<small>' + n + '</small></a>' : ''; }).join('') + '</nav>' : '');
       if (!S.videos.length) { main.innerHTML = head + (S.loaded ? empty('🎬', '아직 영상이 없습니다', '<a href="#/admin">영상 등록</a>에서 첫 영상을 올려 주세요.') : LOAD); return; }
       var v = S.videos[0];
       main.innerHTML = head + playerView(v, S.videos.slice(0, 12)) +
         shelf('PICK', '⭐ 추천 영상', picks().slice(0, 6), '*pick') + shelf('POPULAR', '🔥 인기 영상', hots(6), '*hot', true) +
-        '<section class="sec"><p class="kicker">CATEGORY</p><h2>🧭 분류로 찾기</h2><div class="cats">' + S.cats.map(function (c) { var n = S.videos.filter(function (x) { return x.category === c.name; }).length; return n ? '<a class="tile" href="#/videos?cat=' + encodeURIComponent(c.name) + '"><span aria-hidden="true">' + esc(c.emoji) + '</span><strong>' + esc(c.name) + '</strong><small>' + n + '편</small></a>' : ''; }).join('') + '</div></section>' +
         '<section class="sec"><p class="kicker">NEW</p><h2>🎬 새로 올라온 영상</h2><div class="grid">' + S.videos.slice(0, 6).map(function (x) { return card(x); }).join('') + '</div></section>';
       bindPlayer(v);
     },
