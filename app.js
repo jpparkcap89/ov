@@ -102,8 +102,8 @@
     videos: function (_, q) {
       if (!S.loaded) { main.innerHTML = LOAD; return; }
       S.cat = q.get('cat') || ''; S.tag = q.get('tag') || '';
-      main.innerHTML = '<section class="sec first"><p class="kicker">LIBRARY</p><h1 class="ttl">🔎 영상 찾기</h1><div class="glass find"><label class="sr" for="q">검색어</label><input id="q" class="in" type="search" placeholder="제목, 소개, 태그로 검색" value="' + esc(S.q) + '"><label class="sr" for="sort">정렬</label><select id="sort" class="in"><option value="new">최신순</option><option value="views">조회순</option><option value="title">제목순</option></select></div>' +
-        '<div class="chips" role="group" aria-label="분류">' + [{ name: '', emoji: '🗃️' }].concat(S.cats.filter(function (c) { return S.videos.some(function (v) { return v.category === c.name; }); })).map(function (c) { return '<button type="button" class="chip" data-c="' + esc(c.name) + '" aria-pressed="' + (c.name === S.cat) + '">' + esc(c.emoji) + ' ' + esc(c.name || '전체') + '</button>'; }).join('') + '</div><p class="found" id="found" role="status"></p><div class="grid" id="grid"></div></section>';
+      main.innerHTML = '<section class="sec first"><p class="kicker">LIBRARY</p><h1 class="ttl">🔎 영상 찾기</h1>' +
+        '<div class="chips" role="group" aria-label="분류">' + [{ name: '', emoji: '🗃️' }].concat(S.cats.filter(function (c) { return S.videos.some(function (v) { return v.category === c.name; }); })).map(function (c) { return '<button type="button" class="chip" data-c="' + esc(c.name) + '" aria-pressed="' + (c.name === S.cat) + '">' + esc(c.emoji) + ' ' + esc(c.name || '전체') + '</button>'; }).join('') + '</div><div class="glass find"><label class="sr" for="q">검색어</label><input id="q" class="in" type="search" placeholder="제목, 소개, 태그로 검색" value="' + esc(S.q) + '"><label class="sr" for="sort">정렬</label><select id="sort" class="in"><option value="new">최신순</option><option value="views">조회순</option><option value="title">제목순</option></select></div><p class="found" id="found" role="status"></p><div class="grid" id="grid"></div></section>';
       $('#sort').value = S.sort;
       var draw = function () {
         var k = S.q.trim().toLowerCase();
