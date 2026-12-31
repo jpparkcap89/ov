@@ -163,6 +163,8 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { font-size:
 .crow { display: grid; grid-template-columns: 64px minmax(130px, 240px) minmax(0, 1fr) 48px auto; gap: 10px; align-items: center; padding: 7px 4px; }
 .crow .in { padding: 9px 12px; } .crow [data-k="emoji"] { text-align: center; } .crow [readonly] { background: #f1f4fb; color: var(--muted); }
 .crow small { color: var(--muted); text-align: right; } .cbtn { display: flex; align-items: center; } .fix { color: var(--muted); font-weight: 500; }
+.cmove { grid-column: 1 / -1; order: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 13px 16px; border-radius: 15px; background: rgba(255, 207, 112, .28); }
+.cmove label { flex: 1 1 380px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .cmove select { width: auto; min-width: 170px; }
 .catbox .acts { margin-top: 14px; }
 @media (max-width: 820px) { .crow { grid-template-columns: 58px minmax(0, 1fr) 44px; border-top: 1px solid var(--hairline); padding: 12px 4px; } .crow [data-k="keywords"] { grid-column: 1 / -1; order: 1; } .cbtn { grid-column: 1 / -1; order: 2; justify-content: flex-end; } }
 

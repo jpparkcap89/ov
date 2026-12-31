@@ -72,6 +72,7 @@ window.API = (function () {
     saveCats: async function (d) {
       var map = {}, names = d.categories.map(function (c) { if (c.old) map[c.old] = c.name; return c.name; });
       if (names.some(function (n, i) { return !n || names.indexOf(n) !== i; })) throw new Error('분류 이름이 비었거나 겹칩니다.');
+      Object.keys(d.moves || {}).forEach(function (k) { map[k] = map[k] || d.moves[k]; });
       db.videos.forEach(function (v) { v.category = map[v.category] || '기타'; });
       db.cats = d.categories.map(function (c) { return { name: c.name, emoji: c.emoji || '🗂️', keywords: c.keywords }; });
       save(); return { categories: db.cats };

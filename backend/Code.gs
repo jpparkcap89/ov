@@ -52,7 +52,7 @@ function doPost(e) {
       check: () => ({}), info: () => ({ info: info_(b.url) }), draft: () => ({ draft: draft_(b.info || {}) }),
       saveVideo: () => saveVideo_(b.video || {}), deleteVideo: () => remove_('videos', VIDEO_COLS, b.id),
       adminVideos: () => ({ videos: rows_('videos', VIDEO_COLS).map(video_).reverse() }),
-      adminCats: () => ({ categories: catList_() }), saveCats: () => saveCats_(b.categories),
+      adminCats: () => ({ categories: catList_() }), saveCats: () => saveCats_(b.categories, b.moves),
       reply: () => reply_(b.id, b.reply), adminDeletePost: () => remove_('board', BOARD_COLS, b.id),
     };
     const open = {
@@ -150,8 +150,8 @@ function catList_() {
   return cats_().map(c => ({ name: String(c.name), emoji: String(c.emoji), keywords: String(c.keywords), count: n['_' + c.name] || 0 }));
 }
 
-/** 분류 전체를 화면에서 정한 순서대로 저장합니다. 이름이 바뀌면 영상도 함께 바꾸고, 지운 분류의 영상은 '기타'로 옮깁니다 */
-function saveCats_(list) {
+/** 분류 전체를 화면에서 정한 순서대로 저장합니다. 이름이 바뀌면 영상도 함께 바꾸고, 지운 분류의 영상은 moves에서 고른 분류(없으면 '기타')로 옮깁니다 */
+function saveCats_(list, moves) {
   if (!Array.isArray(list) || !list.length || list.length > 50) throw new Error('분류 목록이 올바르지 않습니다.');
   const seen = {}, moved = {};
   const next = list.map(c => {
@@ -161,6 +161,11 @@ function saveCats_(list) {
     seen['_' + name] = true;
     if (c.old) moved['_' + c.old] = name;
     return [name, cut_(c.emoji, 8) || '🗂️', cut_(c.keywords, 500)].map(safe_);
+  });
+  Object.keys(moves || {}).forEach(from => {
+    const to = String(moves[from]);
+    if (!seen['_' + to]) throw new Error('영상을 옮길 분류를 찾지 못했습니다: ' + to);
+    if (!moved['_' + from]) moved['_' + from] = to;
   });
   if (!seen['_기타']) throw new Error("'기타' 분류는 지우거나 이름을 바꿀 수 없습니다.");
   return locked_(() => {

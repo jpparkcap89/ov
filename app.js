@@ -222,28 +222,49 @@
       if (!box.isConnected) return;
       var line = function (c, fresh) {
         var fixed = c.name === '기타' && !fresh;
-        return '<div class="crow" data-old="' + (fresh ? '' : esc(c.name)) + '"><input class="in" data-k="emoji" maxlength="8" value="' + esc(c.emoji) + '" aria-label="아이콘"><input class="in" data-k="name" maxlength="30" value="' + esc(c.name) + '" placeholder="분류 이름" aria-label="분류 이름"' + (fixed ? ' readonly title="지운 분류의 영상이 모이는 곳이라 바꿀 수 없습니다"' : '') + '><input class="in" data-k="keywords" maxlength="500" value="' + esc(c.keywords) + '" placeholder="추천 키워드 (쉼표로 구분)" aria-label="추천 키워드"><small>' + (c.count || 0) + '편</small><span class="cbtn"><button type="button" class="link" data-m="-1" aria-label="위로">▲</button><button type="button" class="link" data-m="1" aria-label="아래로">▼</button>' + (fixed ? '<span class="link fix">고정</span>' : '<button type="button" class="link red" data-x="1">삭제</button>') + '</span></div>';
+        return '<div class="crow" data-old="' + (fresh ? '' : esc(c.name)) + '" data-n="' + (c.count || 0) + '"><input class="in" data-k="emoji" maxlength="8" value="' + esc(c.emoji) + '" aria-label="아이콘"><input class="in" data-k="name" maxlength="30" value="' + esc(c.name) + '" placeholder="분류 이름" aria-label="분류 이름"' + (fixed ? ' readonly title="지운 분류의 영상이 모이는 곳이라 바꿀 수 없습니다"' : '') + '><input class="in" data-k="keywords" maxlength="500" value="' + esc(c.keywords) + '" placeholder="추천 키워드 (쉼표로 구분)" aria-label="추천 키워드"><small>' + (c.count || 0) + '편</small><span class="cbtn"><button type="button" class="link" data-m="-1" aria-label="위로">▲</button><button type="button" class="link" data-m="1" aria-label="아래로">▼</button>' + (fixed ? '<span class="link fix">고정</span>' : '<button type="button" class="link red" data-x="1">삭제</button>') + '</span></div>';
       };
-      box.innerHTML = '<p class="hintline">이름을 바꾸면 그 분류의 영상도 함께 바뀌고, 지우면 영상은 ‘기타’로 옮겨집니다. <strong>저장</strong>을 눌러야 적용됩니다.</p><div id="crows">' + r.categories.map(function (c) { return line(c); }).join('') + '</div><div class="acts"><button type="button" class="btn ghost" id="cadd">＋ 분류 추가</button><button type="button" class="btn" id="csave" disabled>분류 저장</button></div>';
+      box.innerHTML = '<p class="hintline">이름·아이콘·순서는 <strong>분류 저장</strong>을 눌러야 적용됩니다. 이름을 바꾸면 그 분류의 영상도 함께 바뀝니다. 삭제는 확인하면 바로 적용되며, 고치던 내용도 함께 저장됩니다.</p><div id="crows">' + r.categories.map(function (c) { return line(c); }).join('') + '</div><div class="acts"><button type="button" class="btn ghost" id="cadd">＋ 분류 추가</button><button type="button" class="btn" id="csave" disabled>분류 저장</button></div>';
       var rows = $('#crows'), saveB = $('#csave');
       var touch = function () { saveB.disabled = false; };
       rows.oninput = touch;
       rows.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
         var el = b.closest('.crow');
-        if (b.dataset.x) { el.remove(); touch(); return; }
+        if (b.dataset.x) { askDelete(el, b); return; }
+        if (!b.dataset.m) return;
         var to = b.dataset.m === '1' ? el.nextElementSibling : el.previousElementSibling;
         if (to) { rows.insertBefore(el, b.dataset.m === '1' ? to.nextElementSibling : to); b.focus(); touch(); }
       };
       $('#cadd').onclick = function () { rows.insertAdjacentHTML('beforeend', line({ name: '', emoji: '🗂️', keywords: '' }, true)); $('[data-k=name]', rows.lastElementChild).focus(); touch(); };
-      saveB.onclick = function () {
-        var list = $$('.crow', rows).map(function (el) { var o = { old: el.dataset.old }; $$('[data-k]', el).forEach(function (i) { o[i.dataset.k] = i.value.trim(); }); return o; });
+      // 삭제: 영상이 있으면 옮길 분류를 먼저 고르게 하고, 확인하면 바로 적용합니다
+      function askDelete(el, b) {
+        var old = el.dataset.old, n = +el.dataset.n;
+        if (!old) { el.remove(); return; }
+        if (!n) { sure(b, function () { save(el, null, b); }); return; }
+        if ($('.cmove', el)) { $('.cmove', el).remove(); return; }
+        $$('.cmove', rows).forEach(function (x) { x.remove(); });
+        var others = $$('.crow', rows).filter(function (x) { return x !== el && $('[data-k=name]', x).value.trim(); });
+        el.insertAdjacentHTML('beforeend', '<div class="cmove"><label><span>이 분류에 영상이 <strong>' + n + '편</strong> 있습니다. 어디로 옮길까요?</span><select class="in">' + others.map(function (x) { var v = $('[data-k=name]', x).value.trim(); return '<option value="' + esc(v) + '"' + (v === '기타' ? ' selected' : '') + '>' + esc($('[data-k=emoji]', x).value + ' ' + v) + '</option>'; }).join('') + '</select></label><button type="button" class="btn sm red">옮기고 삭제</button><button type="button" class="btn sm ghost">취소</button></div>');
+        var pane = $('.cmove', el), bs = $$('.btn', pane);
+        bs[0].onclick = function () { save(el, $('select', pane).value, bs[0]); };
+        bs[1].onclick = function () { pane.remove(); b.focus(); };
+        $('select', pane).focus();
+      }
+      function save(del, to, btn) {
+        var els = $$('.crow', rows).filter(function (el) { return el !== del; }), moves = {};
+        var list = els.map(function (el) { var o = { old: el.dataset.old }; $$('[data-k]', el).forEach(function (i) { o[i.dataset.k] = i.value.trim(); }); return o; });
         var bad = list.findIndex(function (c, i) { return !c.name || list.some(function (d, j) { return j < i && d.name === c.name; }); });
-        if (bad >= 0) { fail(new Error(list[bad].name ? '이름이 같은 분류가 있습니다: ' + list[bad].name : '분류 이름을 입력해 주세요.')); $('[data-k=name]', rows.children[bad]).focus(); return; }
-        saveB.disabled = true; saveB.textContent = '저장 중…';
-        API.call('saveCats', { categories: list }).then(function () { toast.show('분류를 저장했습니다'); return load().then(function () { if ($('#work')) $('#work').innerHTML = ''; manage(); catManage(); }); })
-          .catch(function (x) { saveB.disabled = false; saveB.textContent = '분류 저장'; fail(x); if (!API.isAdmin()) route(); });
-      };
+        if (bad >= 0) { fail(new Error(list[bad].name ? '이름이 같은 분류가 있습니다: ' + list[bad].name : '분류 이름을 입력해 주세요.')); $('[data-k=name]', els[bad]).focus(); return; }
+        if (to) moves[del.dataset.old] = to;
+        var label = btn.textContent;
+        $$('button', box).forEach(function (x) { x.disabled = true; }); btn.textContent = del ? '삭제 중…' : '저장 중…';
+        API.call('saveCats', { categories: list, moves: moves }).then(function () {
+          toast.show(!del ? '분류를 저장했습니다' : to ? '영상을 ‘' + to + '’(으)로 옮기고 분류를 지웠습니다' : '분류를 지웠습니다');
+          return load().then(function () { if ($('#work')) $('#work').innerHTML = ''; manage(); catManage(); });
+        }).catch(function (x) { $$('button', box).forEach(function (y) { y.disabled = false; }); btn.textContent = label; fail(x); if (!API.isAdmin()) route(); });
+      }
+      saveB.onclick = function () { save(null, null, saveB); };
     }).catch(function (e) { if (box.isConnected) box.textContent = e.message; });
   }
 
