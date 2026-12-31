@@ -55,7 +55,22 @@
   }
   var tags = function (t) { return t && t.length ? '<p class="tags">' + t.map(function (x) { return '<a href="#/videos?tag=' + encodeURIComponent(x) + '">#' + esc(x) + '</a>'; }).join('') + '</p>' : ''; };
   function bindPlayer(v) {
-    $('.poster').onclick = function () { play(v); };
+    // 두 번째 클릭이 재생 창(iframe) 안으로 들어가지 않게 잠깐 덮어 두었다가, 더블클릭이면 전체화면으로 엽니다
+    // (재생 중의 더블클릭은 재생기가 직접 전체화면으로 바꿉니다)
+    $('.poster').onclick = function (e) {
+      var box = $('.screen');
+      play(v);
+      if (!e.detail) return; // 키보드로 재생한 경우
+      var cover = document.createElement('div');
+      cover.className = 'cover';
+      cover.onclick = function () {
+        cover.remove();
+        var f = $('iframe', box), go = f && (f.requestFullscreen || f.webkitRequestFullscreen);
+        if (go) Promise.resolve(go.call(f)).catch(function () { /* 막힌 브라우저에서는 보통 화면으로 재생 */ });
+      };
+      box.appendChild(cover);
+      setTimeout(function () { cover.remove(); }, 450);
+    };
     $('#auto').onchange = function () { S.auto = this.checked; try { localStorage.setItem('ov-auto', S.auto ? '1' : '0'); } catch (e) { /* 이번 방문에만 적용 */ } };
     var on = $('.list [aria-current]'), l = $('.list');
     if (on) l.scrollTop = on.offsetTop - l.offsetTop - 8;
@@ -67,7 +82,7 @@
   var pages = {
     home: function () {
       if (!S.loaded) { main.innerHTML = LOAD; return; }
-      var head = '<section class="hero"><span class="eyebrow">✨ YouTube · 구글 드라이브 영상 모음</span><h1>보고 싶은 영상,<br><span class="grad">한곳에서 이어 봅니다.</span></h1></section>';
+      var head = '<section class="hero"><span class="eyebrow">✨ YouTube · 구글 드라이브 영상 모음</span><h1>보고 싶은 영상, <br><span class="grad">한곳에서 이어 봅니다.</span></h1></section>';
       if (!S.videos.length) { main.innerHTML = head + (S.loaded ? empty('🎬', '아직 영상이 없습니다', '<a href="#/admin">영상 등록</a>에서 첫 영상을 올려 주세요.') : LOAD); return; }
       var v = S.videos[0];
       main.innerHTML = head + playerView(v, S.videos.slice(0, 12)) +
