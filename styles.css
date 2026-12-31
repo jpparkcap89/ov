@@ -167,6 +167,10 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { font-size:
 
 .after { margin: 22px 0 0; } .own { margin: 14px 0 0; } .after a, .own a { display: inline-block; text-decoration: none; }
 
+/* 입장 */
+.locked .menu { display: none; } .gate h1 { margin: 0 0 16px; font-size: 1.3rem; line-height: 1.4; }
+.gate .keep { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 550; } .keep input { width: 17px; height: 17px; accent-color: var(--primary); }
+
 /* 첫 화면 분류 */
 .quick { margin: 14px 0 18px; } .quick .chip { color: var(--ink); text-decoration: none; } .quick .chip:hover { border-color: var(--primary); color: var(--primary); } .quick small { color: var(--muted); font-weight: 600; }
 @media (max-width: 760px) { .quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; } .quick .chip { flex: none; } }

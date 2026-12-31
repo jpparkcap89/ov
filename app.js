@@ -164,7 +164,7 @@
     },
     admin: function () {
       if (!API.isAdmin()) {
-        main.innerHTML = '<!-- Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 --><section class="u228-c gate"><div class="u228-in"><h2>🔐 관리자 비밀번호를 입력해 주세요</h2><form id="lf"><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="le" role="alert"></p><button class="btn">들어가기</button><p class="hint">영상을 등록하고 관리하는 화면입니다. 시청은 로그인 없이 할 수 있습니다.</p></form></div></section>';
+        main.innerHTML = '<!-- Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 --><section class="u228-c gate"><div class="u228-in"><h2>🔐 관리자 비밀번호를 입력해 주세요</h2><form id="lf"><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="le" role="alert"></p><button class="btn">들어가기</button><p class="hint">영상을 등록하고 관리하는 화면입니다. 시청만 하실 때는 로그인하지 않아도 됩니다.</p></form></div></section>';
         $('#lf').onsubmit = async function (e) {
           e.preventDefault();
           var f = this, b = $('.btn', f), err = $('#le');
@@ -201,9 +201,17 @@
     // 영상 관리: 등록한 영상의 내용 수정·삭제·추천 표시와 분류 관리. #/manage/영상ID로 열면 그 영상의 수정 화면부터 보여 줍니다
     manage: function (id) {
       if (!API.isAdmin()) { pages.admin(); return; }
-      main.innerHTML = '<section class="sec first"><p class="kicker">MANAGE</p><h1 class="ttl">🗂️ 영상 관리</h1><div class="glass find"><label class="sr" for="mq">등록한 영상 검색</label><input class="in" id="mq" type="search" placeholder="제목, 분류로 등록한 영상 검색" autocomplete="off"></div><div id="work"></div><p class="found" id="mn" role="status"></p><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
+      main.innerHTML = '<section class="sec first"><p class="kicker">MANAGE</p><h1 class="ttl">🗂️ 영상 관리</h1><div class="glass find"><label class="sr" for="mq">등록한 영상 검색</label><input class="in" id="mq" type="search" placeholder="제목, 분류로 등록한 영상 검색" autocomplete="off"></div><div id="work"></div><p class="found" id="mn" role="status"></p><div class="glass manage" id="mg">불러오는 중입니다…</div></section>' + (API.demo ? '' : '<section class="sec"><p class="kicker">ENTRANCE</p><h2>🔑 입장 비밀번호</h2><form class="glass find" id="vf"><label class="sr" for="vpw">새 입장 비밀번호</label><input class="in" id="vpw" type="password" minlength="4" maxlength="50" autocomplete="new-password" placeholder="방문자에게 알려 줄 새 비밀번호 (4자 이상)" required><button class="btn">저장</button></form><p class="found" id="vs" role="status"></p></section>') + '<section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
       if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
       $('#mq').oninput = filterRows;
+      if ($('#vf')) {
+        var vs = $('#vs'), tell = function (set) { vs.textContent = set ? '방문자는 정해 둔 입장 비밀번호로 들어옵니다. 새로 저장하면 이미 들어온 방문자도 다시 입력해야 합니다.' : '아직 방문자용 비밀번호가 없어 관리자 비밀번호로만 들어올 수 있습니다. 여기서 정해 주세요.'; };
+        API.call('viewInfo').then(function (r) { tell(r.set); }).catch(function (e) { vs.textContent = e.message; });
+        $('#vf').onsubmit = function (e) {
+          e.preventDefault(); var f = this, b = $('.btn', f); b.disabled = true;
+          API.viewPw($('#vpw').value).then(function () { f.reset(); tell(true); toast.show('입장 비밀번호를 저장했습니다'); }).catch(fail).finally(function () { b.disabled = false; });
+        };
+      }
       manage(id); catManage();
     },
   };
@@ -552,18 +560,39 @@
   }
   function apply(r) { S.videos = r.videos; S.cats = r.categories; }
   function load() { return API.list().then(function (r) { apply(r); S.loaded = true; }); }
-  window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
-  $('#demo').hidden = !API.demo;
-  route();
-  (async function () {
+  /* ── 입장: 비밀번호가 맞아야 영상 목록을 받아 옵니다 ── */
+  var root = document.documentElement;
+  function gate(msg) {
+    S.loaded = false; S.videos = []; adminRows = null; loader = null;
+    root.classList.add('locked'); root.classList.remove('in-saver', 'saver-fill');
+    document.title = '온라인 영상관';
+    main.innerHTML = '<!-- Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 --><section class="u228-c gate"><div class="u228-in"><h1>🎬 온라인 영상관에 오신 것을 환영합니다</h1><form id="gf"><label>입장 비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><label class="keep"><input type="checkbox" name="keep">이 기기에서 30일 동안 기억하기</label><p class="err" id="ge" role="alert"></p><button class="btn">들어가기</button><p class="hint">비밀번호는 영상관을 안내해 주신 선생님께 문의해 주세요. 여럿이 쓰는 컴퓨터에서는 기억하기를 끄세요.</p></form></div></section>';
+    $('#ge').textContent = msg || '';
+    $('#gf').onsubmit = async function (e) {
+      e.preventDefault();
+      var f = this, b = $('.btn', f), err = $('#ge');
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = '확인 중…'; err.textContent = '';
+      try { await API.enter(f.pw.value, f.keep.checked); }
+      catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = '들어가기'; f.pw.select(); return; }
+      start();
+    };
+  }
+  async function start() {
     var bad = null;
+    root.classList.remove('locked');
+    route();
     try { apply(await API.list()); }
-    catch (e) { bad = e; var c = API.cached(); if (c) apply(c); } // 연결이 안 되면 지난번 목록을 보여 줍니다
+    catch (e) { if (!API.canView()) return; bad = e; var c = API.cached(); if (c) apply(c); } // 연결이 안 되면 지난번 목록을 보여 줍니다
     await LUI.introDone();
     if (loader) await (bad ? loader.fail() : loader.done());
     S.loaded = true;
     if ($('#sync')) route();
     if (bad && S.videos.length) fail(bad);
     else if (bad) main.innerHTML = empty('⚠️', '영상을 불러오지 못했습니다', esc(bad.message));
-  })();
+  }
+  window.addEventListener('ov-locked', function () { if (!root.classList.contains('locked')) gate('다시 입장해 주세요. 시간이 지났거나 비밀번호가 바뀌었습니다.'); });
+  window.addEventListener('hashchange', function () { if (root.classList.contains('locked')) return; route(); window.scrollTo(0, 0); });
+  $('#demo').hidden = !API.demo;
+  if (API.canView()) start(); else gate();
 })();

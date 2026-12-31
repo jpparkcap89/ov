@@ -3,6 +3,7 @@
  *
  * 스크립트 속성 (프로젝트 설정 → 스크립트 속성)
  *   ADMIN_PASSWORD  관리자 비밀번호 (필수)
+ *   VIEW_HASH, VIEW_SECRET  입장 비밀번호 확인용 (자동으로 만들어집니다. 직접 고치지 마세요)
  *   GEMINI_API_KEY  Gemini API 키 (선택 — 없으면 제목·키워드 규칙으로 초안을 만듭니다)
  *   GEMINI_MODEL    모델 이름 (선택 — 기본값은 아래 DEFAULT_MODEL)
  *
@@ -57,16 +58,23 @@ function doPost(e) {
       adminVideos: () => ({ videos: rows_('videos', VIDEO_COLS).map(video_).reverse() }),
       uploadStart: () => uploadStart_(b), uploadDone: () => uploadDone_(b.id), uploadState: () => uploadState_(b.id),
       pick: () => pick_(b.id, b.on),
+      viewPw: () => viewPw_(b.password), viewInfo: () => ({ set: !!PropertiesService.getScriptProperties().getProperty('VIEW_HASH') }),
       adminCats: () => ({ categories: catList_() }), saveCats: () => saveCats_(b.categories, b.moves),
       reply: () => reply_(b.id, b.reply), adminDeletePost: () => remove_('board', BOARD_COLS, b.id),
     };
+    const door = { login: () => login_(b.password), enter: () => enter_(b.password, b.remember) }; // 입장 전에도 부를 수 있는 것
     const open = {
-      list: () => list_(), board: () => ({ posts: posts_() }), login: () => login_(b.password), view: () => view_(b.id),
+      list: () => list_(), board: () => ({ posts: posts_() }), view: () => view_(b.id),
       addPost: () => addPost_(b), editPost: () => editPost_(b), deletePost: () => deletePost_(b),
     };
-    let fn = Object.prototype.hasOwnProperty.call(open, b.action) ? open[b.action] : null;
-    if (!fn && Object.prototype.hasOwnProperty.call(admin, b.action)) {
-      if (!b.token || CacheService.getScriptCache().get('s_' + b.token) !== '1') {
+    const has = o => Object.prototype.hasOwnProperty.call(o, b.action), isAdmin = !!b.token && CacheService.getScriptCache().get('s_' + b.token) === '1';
+    let fn = has(door) ? door[b.action] : null;
+    if (!fn && has(open)) {
+      if (!isAdmin && !viewOk_(b.pass)) return json_({ ok: false, view: false, error: '입장 비밀번호를 입력해 주세요.' });
+      fn = open[b.action];
+    }
+    if (!fn && has(admin)) {
+      if (!isAdmin) {
         return json_({ ok: false, auth: false, error: '관리자 로그인이 필요합니다.' });
       }
       fn = admin[b.action];
@@ -105,9 +113,47 @@ function login_(password) {
     throw new Error('비밀번호가 맞지 않습니다.');
   }
   cache.remove('fails');
+  return { token: session_(), pass: pass_(false) };
+}
+function session_() {
   const token = Utilities.getUuid();
-  cache.put('s_' + token, '1', SESSION_SECONDS);
-  return { token: token };
+  CacheService.getScriptCache().put('s_' + token, '1', SESSION_SECONDS);
+  return token;
+}
+
+/* ───────── 입장 비밀번호: 맞아야 영상 목록과 후기를 내줍니다. 관리자 비밀번호로도 들어올 수 있습니다 ───────── */
+
+function enter_(password, remember) {
+  const p = PropertiesService.getScriptProperties(), admin = p.getProperty('ADMIN_PASSWORD'), view = p.getProperty('VIEW_HASH');
+  const cache = CacheService.getScriptCache(), n = Number(cache.get('efails') || 0), pw = String(password || '');
+  if (n >= 40) throw new Error('잘못된 입력이 많아 잠시 잠갔습니다. 10분 뒤에 다시 시도해 주세요.');
+  if (admin && pw === admin) return { pass: pass_(remember), token: session_() };
+  if (view && hash_('view', pw) === view) return { pass: pass_(remember) };
+  cache.put('efails', String(n + 1), 600);
+  throw new Error('비밀번호가 맞지 않습니다.');
+}
+/** 입장권: "만료시각.서명". 입장 비밀번호를 바꾸면 이전 입장권은 모두 쓸 수 없게 됩니다 */
+function pass_(remember) {
+  const until = Date.now() + (remember ? 30 * 86400000 : 12 * 3600000);
+  return until + '.' + sign_(until);
+}
+function viewOk_(pass) {
+  const m = /^(\d{13})\.([\w-]+=*)$/.exec(String(pass || ''));
+  return !!m && Number(m[1]) > Date.now() && m[2] === sign_(m[1]);
+}
+function sign_(until) {
+  const p = PropertiesService.getScriptProperties();
+  let secret = p.getProperty('VIEW_SECRET');
+  if (!secret) { secret = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('VIEW_SECRET', secret); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(until + '|' + (p.getProperty('VIEW_HASH') || ''), secret));
+}
+function viewPw_(password) {
+  const pw = String(password || '');
+  if (pw.length < 4 || pw.length > 50) throw new Error('입장 비밀번호는 4자 이상 50자 이하로 정해 주세요.');
+  const p = PropertiesService.getScriptProperties();
+  if (pw === p.getProperty('ADMIN_PASSWORD')) throw new Error('관리자 비밀번호와 다르게 정해 주세요.');
+  p.setProperty('VIEW_HASH', hash_('view', pw));
+  return { pass: pass_(false) };
 }
 
 /* ───────── 영상 ───────── */

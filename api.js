@@ -15,12 +15,15 @@ window.API = (function () {
 
   /* ── 실제 연결 ── */
   function token() { return read(sessionStorage, 'ov-token', ''); }
+  // 입장권: 기억하기를 고르면 이 기기에, 아니면 이 탭에만 둡니다
+  var PASS = 'ov-pass', passed = function () { return read(sessionStorage, PASS, '') || read(localStorage, PASS, ''); };
+  function forget() { sessionStorage.removeItem(PASS); try { localStorage.removeItem(PASS); localStorage.removeItem(CACHE); } catch (e) { /* 저장소를 쓸 수 없음 */ } }
   async function call(action, data) {
     var r;
-    try { r = await fetch(URL_, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token() }, data)) }); }
+    try { r = await fetch(URL_, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token(), pass: passed() }, data)) }); }
     catch (e) { throw new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
     var j = await r.json().catch(function () { throw new Error('서버 응답을 읽지 못했습니다. GAS 배포 설정을 확인해 주세요.'); });
-    if (!j.ok) { if (j.auth === false) sessionStorage.removeItem('ov-token'); throw new Error(j.error || '처리하지 못했습니다.'); }
+    if (!j.ok) { if (j.auth === false) sessionStorage.removeItem('ov-token'); if (j.view === false) { sessionStorage.removeItem('ov-token'); forget(); window.dispatchEvent(new Event('ov-locked')); } throw new Error(j.error || '처리하지 못했습니다.'); }
     return j;
   }
   if (!demo) return {
@@ -28,7 +31,15 @@ window.API = (function () {
     cached: function () { return read(localStorage, CACHE, null); },
     list: async function () { var j = await call('list'); write(localStorage, CACHE, j); return j; },
     isAdmin: function () { return !!token(); },
-    login: async function (pw) { write(sessionStorage, 'ov-token', (await call('login', { password: pw })).token); },
+    login: async function (pw) { var j = await call('login', { password: pw }); write(sessionStorage, 'ov-token', j.token); if (!passed()) write(sessionStorage, PASS, j.pass); },
+    canView: function () { return !!(passed() || token()); },
+    enter: async function (pw, remember) {
+      var j = await call('enter', { password: pw, remember: !!remember });
+      write(remember ? localStorage : sessionStorage, PASS, j.pass);
+      if (j.token) write(sessionStorage, 'ov-token', j.token);
+    },
+    viewPw: async function (pw) { var j = await call('viewPw', { password: pw }); forget(); write(sessionStorage, PASS, j.pass); },
+    leave: function () { sessionStorage.removeItem('ov-token'); forget(); },
     logout: function () { sessionStorage.removeItem('ov-token'); },
     call: call,
   };
@@ -95,6 +106,7 @@ window.API = (function () {
   return {
     demo: true, parse: parse, cached: function () { return null; },
     list: async function () { return { videos: db.videos.filter(function (v) { return v.status !== '숨김'; }), categories: cats() }; },
+    canView: function () { return true; }, enter: async function () {}, viewPw: async function () {}, leave: function () {},
     isAdmin: function () { return true; }, login: async function () {}, logout: function () {},
     call: function (a, d) { return acts[a](d || {}); },
   };
