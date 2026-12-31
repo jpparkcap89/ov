@@ -159,7 +159,7 @@
     // 링크 저장소(mov.cap89.com)를 그대로 불러옵니다. 관리자에게만 보이며, 저장소의 비밀 키는 그 사이트가 따로 확인합니다
     saver: function () {
       if (!API.isAdmin()) { location.replace('#/admin'); return; }
-      main.innerHTML = '<h1 class="sr">링크 저장소</h1><iframe class="saver" title="링크 저장소" src="' + esc(SAVER) + '" allow="autoplay; fullscreen; picture-in-picture; clipboard-read; clipboard-write" allowfullscreen></iframe>';
+      main.innerHTML = '<h1 class="sr">링크 저장소</h1><iframe class="saver" title="링크 저장소" src="' + esc(SAVER + '?t=' + Math.floor(Date.now() / 60000)) + '" allow="autoplay; fullscreen; picture-in-picture; clipboard-read; clipboard-write" allowfullscreen></iframe>';
       document.title = '링크 저장소 · 온라인 영상관';
     },
     admin: function (_, q) {
