@@ -215,7 +215,8 @@ window.LUI = (function () {
     input.addEventListener('blur', disarm);
     field.addEventListener('click', function (e) { if (e.target === field) input.focus(); });
     (start || []).slice(0, MAX).forEach(add); refresh();
-    return { get: function () { if (input.value.trim() && add(input.value)) input.value = ''; return values(); } };
+    return { get: function () { if (input.value.trim() && add(input.value)) input.value = ''; return values(); },
+      set: function (l) { tags().forEach(function (x) { x.remove(); }); l.slice(0, MAX).forEach(add); refresh(); } };
   }
 
   /* ── Lucian UX/UI Prompt #454 — 작업 단계. 시간표 대신 실제 처리 결과로 단계를 넘깁니다 */

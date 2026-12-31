@@ -192,7 +192,7 @@
           s.run(0); var info = (await API.call('info', { url: url })).info; s.done(0, info.source === 'drive' ? 'Drive' : 'YouTube');
           s.run(1); var d = (await API.call('draft', { info: info })).draft; s.done(1, d.by === 'rule' ? '키워드 규칙' : 'AI 작성');
           s.run(2); s.done(2, d.categories[0]);
-          if (w.isConnected) setTimeout(function () { editor(w, Object.assign({}, info, d, { category: d.categories[0] }), d.categories, [info.warning, d.note].filter(Boolean)); }, 700);
+          if (w.isConnected) setTimeout(function () { editor(w, Object.assign({}, info, d, { category: d.categories[0] }), d.categories, [info.warning].filter(Boolean)); }, 700);
         } catch (x) { s.stop(); w.innerHTML = ''; fail(x); if (!API.isAdmin()) route(); }
         b.disabled = false;
       };
@@ -289,7 +289,7 @@
   }
   function openUp() {
     var i = UP.info, d = UP.draft, file = UP.file; UP = null;
-    editor($('#work'), Object.assign({}, i, d, { category: d.categories[0] }), d.categories, [i.warning, d.note].filter(Boolean), file);
+    editor($('#work'), Object.assign({}, i, d, { category: d.categories[0] }), d.categories, [i.warning].filter(Boolean), file);
     var note = document.createElement('p'), n = 0; note.className = 'note'; note.textContent = '⏳ 드라이브가 재생용으로 변환하고 있습니다. 기다리지 않고 등록하셔도 됩니다.';
     $('.edit-l').insertBefore(note, $('.edit-l .note'));
     (function check() {
@@ -339,19 +339,64 @@
     g.onchange = show; b.onclick = run; clear();
     b.textContent = '스크린샷 3장 추천받기';
     if (!v.id) run(); // 새로 등록할 때는 바로 추천합니다
-    return function () { return urls[+$('input:checked', g).value] || ''; };
+    var get = function () { return urls[+$('input:checked', g).value] || ''; };
+    get.any = function () { return get() || urls[1] || ''; };
+    return get;
+  }
+
+  /* ── 크롬 내장 AI로 초안 쓰기 ── */
+  async function aiHelper(f, v, ti, shot) {
+    var box = $('.ai', f), st = await CAI.state();
+    if (!f.isConnected) return;
+    if (st === 'no') { box.innerHTML = '<p>✨ 컴퓨터의 크롬에서 열면 무료 내장 AI로 제목·소개·태그·분류를 쓸 수 있습니다.</p>'; return; }
+    box.innerHTML = '<div class="acts"><button type="button" class="btn sm">✨ 크롬 AI로 쓰기</button><button type="button" class="link" hidden>되돌리기</button></div><p role="status"></p>';
+    var b = $('.btn', box), back = $('.link', box), p = $('p', box), say = function (s) { p.textContent = s; }, undo = null;
+    var now = function () { return { title: f.title.value, desc: f.desc.value, tags: ti.get(), category: f.category.value, categories: null }; };
+    var put = function (d) {
+      f.title.value = d.title; f.desc.value = d.desc; ti.set(d.tags);
+      $$('.pick .chip', f).forEach(function (c) {
+        var i = $('input', c), n = d.categories ? d.categories.indexOf(i.value) : -1;
+        i.checked = i.value === (d.category || d.categories[0]);
+        if (d.categories) { var e = $('em', c); if (e) e.remove(); if (n >= 0) c.insertAdjacentHTML('beforeend', '<em>추천' + (d.categories.length > 1 ? ' ' + (n + 1) : '') + '</em>'); }
+      });
+    };
+    say(st === 'get' ? '무료이고 키가 필요 없습니다. 처음 한 번만 AI 모델(수 GB)을 이 컴퓨터에 내려받습니다. 와이파이나 유선 인터넷에서 눌러 주세요.' : '이 컴퓨터 안에서 처리합니다. 요금이 없습니다.');
+    async function run(auto) {
+      var before = now(), same = JSON.stringify(before);
+      b.disabled = true; b.textContent = '쓰는 중…';
+      try {
+        var job = async function () {
+          var pic = shot && shot.any(), img = pic ? await fetch(pic).then(function (r) { return r.blob(); }) : null;
+          if (!img && v.source === 'youtube') img = await fetch(thumb(v)).then(function (r) { return r.ok ? r.blob() : null; }).catch(function () { return null; });
+          return img;
+        };
+        if (st === 'get') await CAI.prepare(say); // 누른 직후에 바로 내려받기를 시작해야 합니다
+        var cats = S.cats.filter(function (c) { return c.name; });
+        try { cats = (await API.call('adminCats')).categories; } catch (e) { /* 추천 키워드 없이 진행 */ }
+        var d = await CAI.draft({ title: before.title, original: v.original, desc: before.desc, author: v.author }, cats, await job(), say);
+        if (!f.isConnected) return;
+        st = 'ready';
+        if (auto && JSON.stringify(now()) !== same) say('그사이 내용을 고치셔서 AI 초안을 넣지 않았습니다. 필요하면 버튼을 눌러 주세요.');
+        else { undo = before; put(d); back.hidden = false; say('AI가 쓴 초안입니다. 사실과 다른 내용이 있을 수 있으니 확인하고 등록해 주세요.'); }
+      } catch (e) { say('크롬 AI로 쓰지 못했습니다. ' + (e.name === 'NotAllowedError' ? '버튼을 한 번 더 눌러 주세요.' : e.name === 'QuotaExceededError' ? '설명이 너무 길거나 저장 공간이 부족합니다.' : e.message)); }
+      b.disabled = false; b.textContent = '✨ 크롬 AI로 다시 쓰기';
+    }
+    b.onclick = function () { run(false); };
+    back.onclick = function () { put(undo); back.hidden = true; say('AI가 쓰기 전 내용으로 되돌렸습니다.'); };
+    if (st === 'ready' && !v.id) run(true); // 준비가 끝난 컴퓨터에서는 새 영상을 바로 씁니다
   }
 
   function editor(w, v, rec, notes, file) {
     var names = S.cats.map(function (c) { return c.name; });
     if (names.indexOf(v.category) < 0) names.push(v.category);
-    w.innerHTML = '<form class="glass form edit" id="ef"><div class="edit-l"><div class="shot-big" data-auto>' + art(v) + '</div><div class="shots"></div>' + notes.map(function (n) { return '<p class="note">💡 ' + esc(n) + '</p>'; }).join('') + '</div><div class="edit-r"><h2>' + (v.id ? '✏️ 영상 정보 수정' : '📝 초안을 확인해 주세요') + '</h2><label>제목<input class="in" name="title" maxlength="150" required></label><label>소개<textarea class="in" name="desc" rows="4" maxlength="1000"></textarea></label>' +
+    w.innerHTML = '<form class="glass form edit" id="ef"><div class="edit-l"><div class="shot-big" data-auto>' + art(v) + '</div><div class="shots"></div>' + notes.map(function (n) { return '<p class="note">💡 ' + esc(n) + '</p>'; }).join('') + '</div><div class="edit-r"><h2>' + (v.id ? '✏️ 영상 정보 수정' : '📝 초안을 확인해 주세요') + '</h2><div class="ai"></div><label>제목<input class="in" name="title" maxlength="150" required></label><label>소개<textarea class="in" name="desc" rows="4" maxlength="1000"></textarea></label>' +
       '<!-- Lucian UX/UI Prompt #029 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#029 --><div class="ux u029"></div>' +
       '<fieldset><legend>분류</legend><div class="chips pick">' + names.map(function (n) { return '<label class="chip"><input type="radio" name="category" value="' + esc(n) + '"' + (n === v.category ? ' checked' : '') + '>' + esc(emoji(n) + ' ' + n) + (rec.indexOf(n) >= 0 ? '<em>추천' + (rec.length > 1 ? ' ' + (rec.indexOf(n) + 1) : '') + '</em>' : '') + '</label>'; }).join('') + '</div><input class="in" name="newCat" maxlength="30" placeholder="새 분류가 필요하면 입력" aria-label="새 분류 이름"></fieldset>' +
       '<label class="check"><input type="checkbox" name="hide"' + (v.status === '숨김' ? ' checked' : '') + '>목록에서 숨기기</label><label class="check"><input type="checkbox" name="pick"' + (v.pick ? ' checked' : '') + '>⭐ 추천 영상으로 표시</label><div class="acts"><button class="btn">' + (v.id ? '수정 저장' : '영상관에 등록') + '</button><button type="button" class="btn ghost" id="cancel">취소</button></div></div></form>';
     var f = $('#ef'), ti = LUI.tagInput($('.u029', f), v.tags, 8);
     f.title.value = v.title; f.desc.value = v.desc;
     var shot = v.source === 'drive' && !API.demo ? shotPicker(f, v, file) : null;
+    if (!API.demo) aiHelper(f, v, ti, shot);
     w.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('#cancel').onclick = function () { w.innerHTML = ''; };
     f.onsubmit = function (e) {
