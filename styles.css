@@ -170,10 +170,6 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { font-size:
 .upbar { height: 12px; margin: 8px 0; border-radius: 99px; background: rgba(36, 50, 74, .1); overflow: hidden; } .upbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #3b63f6, #38bdf8); transition: width .3s; }
 .note.ok { background: #d9f5ee; }
 
-/* SNS 영상 안내 */
-.sns { margin-top: 14px; padding: 22px 24px; } .sns h2 { margin: 0 0 6px; } .sns p { margin: 0 0 12px; } .sns .acts { align-items: center; } a.btn { text-decoration: none; }
-.desc a { color: var(--primary); overflow-wrap: anywhere; }
-
 /* 분류 관리 */
 .catbox { padding: 18px; } .hintline { margin: 0 4px 12px; color: var(--muted); font-size: 14px; }
 .crow { display: grid; grid-template-columns: 64px minmax(130px, 240px) minmax(0, 1fr) 48px auto; gap: 10px; align-items: center; padding: 7px 4px; }
