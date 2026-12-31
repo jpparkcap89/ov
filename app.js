@@ -548,7 +548,8 @@
     document.title = '온라인 영상관';
     $('[data-p=saver]').hidden = !SAVER || !API.isAdmin();
     $('[data-p=manage]').hidden = !API.isAdmin();
-    $('#out').hidden = API.demo || !API.isAdmin();
+    $('#out').hidden = API.demo; $('#out').textContent = API.isAdmin() ? '로그아웃' : '나가기';
+    $('#out').title = API.isAdmin() ? '관리자 로그아웃 (영상은 계속 볼 수 있습니다)' : '영상관에서 나가기 (다시 들어올 때 비밀번호가 필요합니다)';
     document.documentElement.classList.toggle('in-saver', name === 'saver');
     document.documentElement.classList.remove('saver-fill');
     setMenu(name === 'watch' ? 'videos' : name);
@@ -593,9 +594,10 @@
   }
   window.addEventListener('ov-locked', function () { if (!root.classList.contains('locked')) gate('다시 입장해 주세요. 시간이 지났거나 비밀번호가 바뀌었습니다.'); });
   window.addEventListener('hashchange', function () { if (root.classList.contains('locked')) return; route(); window.scrollTo(0, 0); });
-  // 관리자만 로그아웃합니다. 입장은 그대로라 영상은 계속 볼 수 있습니다
+  // 관리자일 때는 관리자만 로그아웃하고(입장은 유지), 방문자일 때는 영상관에서 나갑니다(이 기기의 입장 기억도 지움)
   $('#out').onclick = function () {
     if (UP && !UP.info) { fail(new Error('파일을 올리는 중입니다. 다 올라간 뒤에 로그아웃해 주세요.')); return; }
+    if (!API.isAdmin()) { API.leave(); history.replaceState(null, '', '#/'); gate(); toast.show('영상관에서 나왔습니다'); return; }
     API.logout(); adminRows = null; UP = null;
     if (!API.canView()) { gate(); return; }
     if (/^#\/(admin|manage|saver)/.test(location.hash)) location.hash = '#/'; else route();
