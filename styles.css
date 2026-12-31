@@ -172,7 +172,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { font-size:
 @media (max-width: 760px) { .quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; } .quick .chip { flex: none; } }
 
 /* 크롬 내장 AI */
-.ai:not(:empty) { padding: 13px 15px; border-radius: 16px; background: linear-gradient(120deg, rgba(59, 99, 246, .1), rgba(56, 189, 248, .1) 60%, rgba(255, 207, 112, .2)); } .ai p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; } .ai p:first-child { margin: 0; }
+.ai:not(:empty) { padding: 13px 15px; border-radius: 16px; background: linear-gradient(120deg, rgba(59, 99, 246, .1), rgba(56, 189, 248, .1) 60%, rgba(255, 207, 112, .2)); } .ai p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; } .ask { margin-top: 10px; font-size: 14.5px; } .ask ol { margin: 0 0 10px; padding-left: 20px; } .ai .link { padding: 6px 4px; } .ai .acts { align-items: center; }
 
 /* 스크린샷 고르기 */
 .shots:not(:empty) { margin-top: 14px; } .shots h3 { margin: 0 0 8px; font-size: 15px; }
