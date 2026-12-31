@@ -156,6 +156,12 @@
       };
       API.call('board').then(draw).catch(function (e) { if (box.isConnected) box.innerHTML = empty('⚠️', '글을 불러오지 못했습니다', esc(e.message)); });
     },
+    // 링크 저장소(mov.cap89.com)를 그대로 불러옵니다. 관리자에게만 보이며, 저장소의 비밀 키는 그 사이트가 따로 확인합니다
+    saver: function () {
+      if (!API.isAdmin()) { location.replace('#/admin'); return; }
+      main.innerHTML = '<h1 class="sr">링크 저장소</h1><iframe class="saver" title="링크 저장소" src="' + esc(SAVER) + '" allow="autoplay; fullscreen; picture-in-picture; clipboard-read; clipboard-write" allowfullscreen></iframe>';
+      document.title = '링크 저장소 · 온라인 영상관';
+    },
     admin: function () {
       if (!API.isAdmin()) {
         main.innerHTML = '<!-- Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 --><section class="u228-c gate"><div class="u228-in"><h2>🔐 관리자 비밀번호를 입력해 주세요</h2><form id="lf"><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="le" role="alert"></p><button class="btn">들어가기</button><p class="hint">영상을 등록하고 관리하는 화면입니다. 시청은 로그인 없이 할 수 있습니다.</p></form></div></section>';
@@ -391,11 +397,19 @@
   }
 
   /* ── 이동과 불러오기 ── */
+  var SAVER = (window.APP_CONFIG || {}).SAVER_URL || '';
+  window.addEventListener('message', function (e) { // 아이폰에서 링크 저장소의 영상을 화면 가득 펼칠 때
+    var f = $('.saver');
+    if (f && e.source === f.contentWindow && e.origin === new URL(SAVER).origin && e.data && e.data.linkSaver === 'fill') document.documentElement.classList.toggle('saver-fill', !!e.data.on);
+  });
   function route() {
     var h = (location.hash || '#/').slice(2), q = h.split('?'), p = q[0].split('/'), name = p[0] || 'home';
     if (!Object.prototype.hasOwnProperty.call(pages, name)) name = 'home';
     var arg = ''; try { arg = decodeURIComponent(p[1] || ''); } catch (e) { /* 잘못된 주소는 빈 값으로 */ }
     document.title = '온라인 영상관';
+    $('[data-p=saver]').hidden = !SAVER || !API.isAdmin();
+    document.documentElement.classList.toggle('in-saver', name === 'saver');
+    document.documentElement.classList.remove('saver-fill');
     setMenu(name === 'watch' ? 'videos' : name);
     main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
     pages[name](arg, new URLSearchParams(q[1] || ''));
