@@ -162,6 +162,14 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { font-size:
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .manage { padding: 12px; } .mrow { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; padding: 8px; } .mrow + .mrow { border-top: 1px solid var(--hairline); }
 
+/* 파일 올리기 */
+.drop { position: relative; display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 20px 24px; border: 2px dashed rgba(59, 99, 246, .35); border-radius: var(--r-lg); background: rgba(255, 255, 255, .6); cursor: pointer; transition: background .2s, border-color .2s; }
+.drop:hover, .drop.over { background: var(--ux-accent-soft); border-color: var(--primary); } .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; } .drop:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.drop-i { font-size: 34px; line-height: 1; } .drop strong { display: block; } .drop small, .uping small { color: var(--muted); font-size: 14px; }
+.uping { margin-top: 14px; padding: 18px 24px; } .up-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .up-h strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upbar { height: 12px; margin: 8px 0; border-radius: 99px; background: rgba(36, 50, 74, .1); overflow: hidden; } .upbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #3b63f6, #38bdf8); transition: width .3s; }
+.note.ok { background: #d9f5ee; }
+
 /* 분류 관리 */
 .catbox { padding: 18px; } .hintline { margin: 0 4px 12px; color: var(--muted); font-size: 14px; }
 .crow { display: grid; grid-template-columns: 64px minmax(130px, 240px) minmax(0, 1fr) 48px auto; gap: 10px; align-items: center; padding: 7px 4px; }

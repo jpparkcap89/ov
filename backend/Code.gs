@@ -12,6 +12,8 @@
 const SHEET_ID = '1ujBCI4vT5Vp9KD1_neX8Dgayml870rjcjK0jEzqnkys'; // 구글 시트 '동영상 저장소'
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const VIDEO_CLIP_SECONDS = 600;   // AI가 살펴볼 앞부분 길이(초)
+const SITE_ORIGIN = 'https://movie.cap89.com';   // 파일을 올릴 수 있는 사이트 주소
+const UPLOAD_FOLDER = '온라인 영상관 업로드';      // 처음 올릴 때 자동으로 만드는 드라이브 폴더 이름
 const SESSION_SECONDS = 21600;    // 관리자 로그인 유지 시간(6시간)
 
 const VIDEO_COLS = ['id', 'source', 'videoId', 'title', 'desc', 'tags', 'category', 'author', 'status', 'views', 'createdAt', 'pick'];
@@ -52,6 +54,7 @@ function doPost(e) {
       check: () => ({}), info: () => ({ info: info_(b.url) }), draft: () => ({ draft: draft_(b.info || {}) }),
       saveVideo: () => saveVideo_(b.video || {}), deleteVideo: () => remove_('videos', VIDEO_COLS, b.id),
       adminVideos: () => ({ videos: rows_('videos', VIDEO_COLS).map(video_).reverse() }),
+      uploadStart: () => uploadStart_(b), uploadDone: () => uploadDone_(b.id), uploadState: () => uploadState_(b.id),
       pick: () => pick_(b.id, b.on),
       adminCats: () => ({ categories: catList_() }), saveCats: () => saveCats_(b.categories, b.moves),
       reply: () => reply_(b.id, b.reply), adminDeletePost: () => remove_('board', BOARD_COLS, b.id),
@@ -265,6 +268,82 @@ function infoDrive_(p) {
     source: 'drive', videoId: p.videoId, title: f.getName().replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' ').trim(),
     author: '구글 드라이브', original: String(f.getDescription() || '').slice(0, 3000), warning: warning,
   };
+}
+
+/* ───────── 파일 올리기: 브라우저 → 구글 드라이브 (파일은 GAS를 거치지 않습니다) ───────── */
+
+function drive_(method, path, body) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, {
+    method: method, contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: body ? JSON.stringify(body) : undefined,
+  });
+  const code = res.getResponseCode(), text = res.getContentText();
+  if (code >= 300) {
+    let m = ''; try { m = JSON.parse(text).error.message; } catch (e) { /* 본문이 JSON이 아님 */ }
+    const err = new Error('드라이브 오류 (' + code + ') ' + m.slice(0, 200)); err.code = code; throw err;
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+/** "링크가 있는 모든 사용자 보기"로 공유된 업로드 폴더. 없으면 만듭니다 */
+function uploadFolder_() {
+  return locked_(() => {
+    const p = PropertiesService.getScriptProperties();
+    let id = p.getProperty('UPLOAD_FOLDER_ID');
+    if (id) {
+      try { if (drive_('get', 'files/' + id + '?fields=trashed').trashed) id = ''; }
+      catch (e) { if (e.code !== 404) throw e; id = ''; }
+    }
+    if (!id) {
+      id = drive_('post', 'files?fields=id', { name: UPLOAD_FOLDER, mimeType: 'application/vnd.google-apps.folder' }).id;
+      p.setProperty('UPLOAD_FOLDER_ID', id);
+    }
+    share_(id);
+    return id;
+  });
+}
+
+function share_(id) {
+  const ps = drive_('get', 'files/' + id + '?fields=permissions(type,role)').permissions || [];
+  if (!ps.some(x => x.type === 'anyone')) drive_('post', 'files/' + id + '/permissions', { type: 'anyone', role: 'reader' });
+}
+
+/** 한 번 실행: 권한 승인과 폴더 만들기를 확인합니다 */
+function setupUpload() {
+  Logger.log('업로드 폴더: https://drive.google.com/drive/folders/' + uploadFolder_());
+}
+
+function uploadStart_(b) {
+  const size = Number(b.size), mime = String(b.mime || '');
+  if (!/^video\/[\w.+-]+$/.test(mime)) throw new Error('동영상 파일만 올릴 수 있습니다.');
+  if (!(size > 0)) throw new Error('파일 크기를 확인하지 못했습니다.');
+  const name = cut_(b.name, 180).replace(/[\\\/:*?"<>|]/g, '_') || '영상.mp4';
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
+    method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    payload: JSON.stringify({ name: name, parents: [uploadFolder_()] }),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size), Origin: SITE_ORIGIN },
+  });
+  const h = res.getHeaders(), k = Object.keys(h).find(x => x.toLowerCase() === 'location');
+  if (res.getResponseCode() !== 200 || !k) throw new Error('업로드를 시작하지 못했습니다. (' + res.getResponseCode() + ') 드라이브 저장 공간을 확인해 주세요.');
+  return { session: h[k] };
+}
+
+function uploadDone_(id) {
+  if (!/^[\w-]{20,80}$/.test(id || '')) throw new Error('올린 파일을 확인하지 못했습니다.');
+  const f = drive_('get', 'files/' + id + '?fields=name,mimeType,parents');
+  if ((f.parents || []).indexOf(PropertiesService.getScriptProperties().getProperty('UPLOAD_FOLDER_ID')) < 0) throw new Error('업로드 폴더에 있는 파일이 아닙니다.');
+  let warning = '';
+  try { share_(id); } catch (e) { warning = '공유 설정을 하지 못해 방문자가 볼 수 없습니다. 드라이브에서 직접 공유해 주세요. ' + e.message; }
+  return { info: {
+    source: 'drive', videoId: id, title: f.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' ').trim(),
+    author: '구글 드라이브', original: '', warning: warning, uploaded: true,
+  } };
+}
+
+/** 드라이브가 영상을 재생용으로 변환했는지 확인합니다 */
+function uploadState_(id) {
+  if (!/^[\w-]{20,80}$/.test(id || '')) throw new Error('파일을 확인하지 못했습니다.');
+  return { ready: !!drive_('get', 'files/' + id + '?fields=videoMediaMetadata').videoMediaMetadata };
 }
 
 /* ───────── 제목·소개·태그·분류 초안 ───────── */

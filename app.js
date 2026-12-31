@@ -174,7 +174,7 @@
         };
         return;
       }
-      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
+      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소나 파일만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="upbox"></div><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
       if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
       $('#uf').onsubmit = async function (e) {
         e.preventDefault();
@@ -191,9 +191,103 @@
         } catch (x) { s.stop(); w.innerHTML = ''; fail(x); if (!API.isAdmin()) route(); }
         b.disabled = false;
       };
+      paintUp(); if (UP && UP.info) openUp();
       manage(); catManage();
     },
   };
+
+  /* ── 파일 올리기: 다른 메뉴로 옮겨도 계속 올라가고, 끝나면 초안을 엽니다 ── */
+  var UP = null;
+  var mb = function (n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + 'GB' : Math.max(1, Math.round(n / 1048576)) + 'MB'; };
+  window.addEventListener('beforeunload', function (e) { if (UP && !UP.info) { e.preventDefault(); e.returnValue = ''; } });
+  function paintUp() {
+    var box = $('#upbox'); if (!box) return;
+    if (!UP || UP.info) {
+      box.innerHTML = '<label class="drop"><input type="file" id="file" accept="video/*"><span class="drop-i" aria-hidden="true">📤</span><span><strong>동영상 파일 올리기</strong><small>여기로 끌어 놓거나 눌러서 고르세요. 공유된 드라이브 폴더에 저장하고 재생 준비까지 합니다.</small></span></label>';
+      var d = $('.drop', box);
+      $('#file').onchange = function () { if (this.files[0]) startUp(this.files[0]); };
+      ['dragenter', 'dragover'].forEach(function (n) { d.addEventListener(n, function (e) { e.preventDefault(); d.classList.add('over'); }); });
+      ['dragleave', 'drop'].forEach(function (n) { d.addEventListener(n, function (e) { e.preventDefault(); d.classList.remove('over'); }); });
+      d.addEventListener('drop', function (e) { if (e.dataTransfer.files[0]) startUp(e.dataTransfer.files[0]); });
+      return;
+    }
+    if (!$('.upbar', box)) {
+      box.innerHTML = '<div class="glass uping"><div class="up-h"><strong></strong><button type="button" class="link red">취소</button></div><div class="upbar" role="progressbar" aria-label="올리기 진행률" aria-valuemin="0" aria-valuemax="100"><i></i></div><small role="status"></small></div>';
+      $('strong', box).textContent = UP.name;
+      $('button', box).onclick = function () { if (UP) UP.stop(); };
+    }
+    $('.upbar i', box).style.width = UP.pct + '%'; $('.upbar', box).setAttribute('aria-valuenow', UP.pct);
+    $('small', box).textContent = UP.text; $('button', box).hidden = UP.pct >= 100;
+  }
+  // 드라이브의 이어 올리기 주소로 직접 보냅니다. 끊기면 받은 곳을 물어보고 이어서 올립니다
+  function sendFile(file, url, up) {
+    return new Promise(function (ok, no) {
+      var tries = 0, t0 = Date.now(), base = 0, stopped = false, timer = 0, x = null;
+      up.stop = function () { stopped = true; clearTimeout(timer); if (x) x.abort(); no(new Error('올리기를 취소했습니다.')); };
+      function done() { try { ok(JSON.parse(x.responseText).id); } catch (e) { no(new Error('드라이브 응답을 읽지 못했습니다.')); } }
+      function again() {
+        if (stopped) return;
+        if (++tries > 6) { no(new Error('연결이 계속 끊겨 올리지 못했습니다. 인터넷 상태를 확인해 주세요.')); return; }
+        up.text = '연결이 끊겨 다시 잇는 중입니다… (' + tries + '/6)'; paintUp();
+        timer = setTimeout(ask, Math.min(20000, 1500 * Math.pow(2, tries - 1)));
+      }
+      function ask() {
+        x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Range', 'bytes */' + file.size);
+        x.onload = function () {
+          if (x.status === 200 || x.status === 201) return done();
+          if (x.status === 308) { var m = /-(\d+)/.exec(x.getResponseHeader('Range') || ''); send(m ? +m[1] + 1 : 0); return; }
+          if (x.status >= 500) return again();
+          no(new Error('업로드가 만료되었습니다. 처음부터 다시 올려 주세요. (' + x.status + ')'));
+        };
+        x.onerror = again; x.send();
+      }
+      function send(from) {
+        base = from; var t1 = Date.now();
+        x = new XMLHttpRequest(); x.open('PUT', url);
+        if (from) x.setRequestHeader('Content-Range', 'bytes ' + from + '-' + (file.size - 1) + '/' + file.size);
+        x.upload.onprogress = function (e) {
+          var n = base + e.loaded, sp = e.loaded / Math.max(1, (Date.now() - t1) / 1000), left = Math.round((file.size - n) / Math.max(1, sp));
+          if (e.loaded > 1048576) tries = 0;
+          up.pct = Math.min(99, Math.floor(n / file.size * 100));
+          up.text = mb(n) + ' / ' + mb(file.size) + ' · ' + up.pct + '%' + (Date.now() - t0 > 4000 && left > 0 ? ' · 약 ' + (left > 90 ? Math.round(left / 60) + '분' : left + '초') + ' 남음' : '');
+          paintUp();
+        };
+        x.onload = function () { if (x.status === 200 || x.status === 201) done(); else if (x.status >= 500 || x.status === 308) again(); else no(new Error('드라이브가 파일을 받지 않았습니다. (' + x.status + ') 저장 공간을 확인해 주세요.')); };
+        x.onerror = again; x.send(from ? file.slice(from) : file);
+      }
+      send(0);
+    });
+  }
+  async function startUp(file) {
+    var mime = file.type || ({ mkv: 'video/x-matroska', avi: 'video/x-msvideo', mov: 'video/quicktime', mp4: 'video/mp4', wmv: 'video/x-ms-wmv' })[file.name.split('.').pop().toLowerCase()] || '';
+    if (mime.indexOf('video/') !== 0) { fail(new Error('동영상 파일만 올릴 수 있습니다.')); return; }
+    var up = UP = { name: file.name, pct: 0, text: '드라이브 폴더를 준비하는 중입니다…', stop: function () { up.off = true; UP = null; paintUp(); } };
+    if ($('#work')) $('#work').innerHTML = '';
+    paintUp();
+    try {
+      var s = await API.call('uploadStart', { name: file.name, size: file.size, mime: mime });
+      if (up.off) return;
+      var id = await sendFile(file, s.session, up);
+      up.pct = 100; up.text = '공유를 확인하고 초안을 쓰는 중입니다…'; paintUp();
+      var info = (await API.call('uploadDone', { id: id })).info, d = (await API.call('draft', { info: info })).draft;
+      up.draft = d; up.info = info; paintUp();
+      if ($('#work')) openUp();
+      else toast.show('‘' + file.name + '’을 올렸습니다', { life: 15000, action: { label: '초안 확인', onClick: function () { location.hash = '#/admin'; } } });
+    } catch (e) { if (up.off) return; UP = null; paintUp(); fail(e); if ($('#work') && !API.isAdmin()) route(); }
+  }
+  function openUp() {
+    var i = UP.info, d = UP.draft; UP = null;
+    editor($('#work'), Object.assign({}, i, d, { category: d.categories[0] }), d.categories, [i.warning, d.note].filter(Boolean));
+    var note = document.createElement('p'), n = 0; note.className = 'note'; note.textContent = '⏳ 드라이브가 재생용으로 변환하고 있습니다. 기다리지 않고 등록하셔도 됩니다.';
+    $('.edit-l').insertBefore(note, $('.edit-l .note'));
+    (function check() {
+      API.call('uploadState', { id: i.videoId }).then(function (r) {
+        if (!note.isConnected) return;
+        if (r.ready) { note.textContent = '✅ 재생 준비가 끝났습니다.'; note.classList.add('ok'); var a = $('.edit-l .art'); a.outerHTML = art({ source: 'drive', videoId: i.videoId, category: d.categories[0] }); }
+        else if (++n < 40) setTimeout(check, 15000);
+      }).catch(function () { /* 준비 상태 확인은 실패해도 등록에 영향 없음 */ });
+    })();
+  }
 
   function sure(b, fn) { // 한 번 더 눌러야 실행
     if (b.dataset.sure) return fn();

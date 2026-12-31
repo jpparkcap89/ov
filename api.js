@@ -78,6 +78,7 @@ window.API = (function () {
       save(); return { categories: db.cats };
     },
     adminVideos: async function () { return { videos: db.videos.slice() }; },
+    uploadStart: async function () { throw new Error('체험 모드에서는 파일을 올릴 수 없습니다.'); },
     pick: async function (d) { db.videos.find(function (x) { return x.id === d.id; }).pick = !!d.on; save(); return {}; },
     view: async function (d) { var v = db.videos.find(function (x) { return x.id === d.id; }); if (v) { v.views++; save(); } return {}; },
     board: async function () { return posts(); },
