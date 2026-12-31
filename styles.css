@@ -125,7 +125,7 @@ h2 { margin: 0; font-size: 23px; line-height: 1.4; letter-spacing: -.02em; }
 .card > .src { position: absolute; left: 18px; top: 18px; }
 .card-b { display: block; padding: 12px 6px 6px; }
 .card strong { display: block; margin: 2px 0; font-size: 16.5px; line-height: 1.45; }
-.pick { position: absolute; right: 18px; top: 18px; padding: 2px 10px; border-radius: 99px; background: var(--accent); color: #533a00; font-size: 12px; font-weight: 800; }
+.pick-b { position: absolute; right: 18px; top: 18px; padding: 2px 10px; border-radius: 99px; background: var(--accent); color: #533a00; font-size: 12px; font-weight: 800; }
 .rank { position: absolute; left: 18px; top: 46px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, #3b63f6, #8e9cff); color: #fff; font-size: 17px; font-weight: 850; box-shadow: 0 6px 16px rgba(36, 50, 74, .3); }
 .shelf-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 18px; } .shelf-h a { font-size: 14.5px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .star { width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: #c3ccdb; font-size: 23px; line-height: 1; transition: color .2s, transform .3s cubic-bezier(.34, 1.45, .64, 1); } .star:hover { transform: scale(1.15); } .star[aria-pressed="true"] { color: #f0a500; }

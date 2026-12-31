@@ -18,7 +18,7 @@
   var picks = function () { return S.videos.filter(function (v) { return v.pick; }); };
   var hots = function (n) { return S.videos.filter(function (v) { return v.views > 0; }).sort(function (a, b) { return b.views - a.views; }).slice(0, n); };
   function card(v, rank) {
-    return '<a class="card" href="#/watch/' + encodeURIComponent(v.id) + '">' + art(v) + src(v) + (v.pick ? '<span class="pick">⭐ 추천</span>' : '') + (rank ? '<span class="rank">' + rank + '</span>' : '') + '<span class="card-b"><span class="cat">' + esc(emoji(v.category) + ' ' + v.category) + '</span><strong>' + esc(v.title) + '</strong><small>' + esc(v.author) + ' · 조회 ' + (v.views || 0) + '</small></span></a>';
+    return '<a class="card" href="#/watch/' + encodeURIComponent(v.id) + '">' + art(v) + src(v) + (v.pick ? '<span class="pick-b">⭐ 추천</span>' : '') + (rank ? '<span class="rank">' + rank + '</span>' : '') + '<span class="card-b"><span class="cat">' + esc(emoji(v.category) + ' ' + v.category) + '</span><strong>' + esc(v.title) + '</strong><small>' + esc(v.author) + ' · 조회 ' + (v.views || 0) + '</small></span></a>';
   }
   function row(v, on) {
     return '<a class="row" href="#/watch/' + encodeURIComponent(v.id) + '"' + (on ? ' aria-current="true"' : '') + '>' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + (on ? '지금 영상' : esc(v.category)) + '</small></span></a>';
