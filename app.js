@@ -1,0 +1,220 @@
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.from((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var main = $('#main'), toast = LUI.toaster($('#toasts')), setMenu = LUI.menu($('#menu'));
+  var S = { videos: [], cats: [], loaded: false, q: '', cat: '', tag: '', sort: 'new', auto: true };
+  try { S.auto = localStorage.getItem('ov-auto') !== '0'; } catch (e) { /* 기본값 사용 */ }
+  var fail = function (e) { toast.show(e.message, { type: 'err' }); };
+  var emoji = function (n) { return (S.cats.find(function (c) { return c.name === n; }) || {}).emoji || '📁'; };
+  var date = function (s) { var d = new Date(s); return isNaN(d) ? '' : d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.'; };
+  var byId = function (id) { return S.videos.find(function (v) { return v.id === id; }); };
+  var thumb = function (v) { return v.source === 'youtube' ? 'https://i.ytimg.com/vi/' + encodeURIComponent(v.videoId) + '/hqdefault.jpg' : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(v.videoId) + '&sz=w640'; };
+  var art = function (v) { return '<span class="art"><span class="art-e" aria-hidden="true">' + esc(emoji(v.category)) + '</span><img src="' + thumb(v) + '" alt="" loading="lazy"></span>'; };
+  var src = function (v) { return '<span class="src ' + (v.source === 'drive' ? 'is-drive' : '') + '">' + (v.source === 'drive' ? 'Drive' : 'YouTube') + '</span>'; };
+  document.addEventListener('error', function (e) { if (e.target.matches && e.target.matches('.art img')) e.target.remove(); }, true);
+
+  function card(v) {
+    return '<a class="card" href="#/watch/' + encodeURIComponent(v.id) + '">' + art(v) + src(v) + '<span class="card-b"><span class="cat">' + esc(emoji(v.category) + ' ' + v.category) + '</span><strong>' + esc(v.title) + '</strong><small>' + esc(v.author) + ' · 조회 ' + (v.views || 0) + '</small></span></a>';
+  }
+  function row(v, on) {
+    return '<a class="row" href="#/watch/' + encodeURIComponent(v.id) + '"' + (on ? ' aria-current="true"' : '') + '>' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + (on ? '지금 영상' : esc(v.category)) + '</small></span></a>';
+  }
+  var empty = function (e, t, s) { return '<div class="empty glass"><span aria-hidden="true">' + e + '</span><strong>' + t + '</strong><p>' + s + '</p></div>'; };
+
+  /* ── 플레이어 ── */
+  var viewed = {};
+  function embed(v, autoplay) {
+    if (v.source === 'drive') return 'https://drive.google.com/file/d/' + encodeURIComponent(v.videoId) + '/preview';
+    return 'https://www.youtube.com/embed/' + encodeURIComponent(v.videoId) + '?rel=0&playsinline=1&enablejsapi=1' + (autoplay ? '&autoplay=1' : '') + (location.origin.indexOf('http') === 0 ? '&origin=' + encodeURIComponent(location.origin) : '');
+  }
+  function play(v) {
+    var box = $('.screen');
+    if (!box) return;
+    box.innerHTML = '<iframe title="' + esc(v.title) + '" src="' + embed(v, true) + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    var f = $('iframe', box);
+    // YouTube 플레이어의 상태 알림을 받기 위해 신호를 보냅니다
+    if (v.source === 'youtube') f.addEventListener('load', function () { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), 'https://www.youtube.com'); });
+    if (!viewed[v.id]) { viewed[v.id] = 1; v.views = (v.views || 0) + (API.demo ? 0 : 1); API.call('view', { id: v.id }).catch(function () { /* 조회 수는 실패해도 시청에 영향 없음 */ }); }
+  }
+  window.addEventListener('message', function (e) {
+    var f = $('.screen iframe');
+    if (e.origin !== 'https://www.youtube.com' || !f || e.source !== f.contentWindow) return;
+    var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+    var st = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info ? d.info.playerState : null;
+    if (st !== 0 || !S.auto || f.dataset.done) return;
+    f.dataset.done = 1;
+    var next = $('.list .row[aria-current] + .row');
+    if (next) { S.autoplay = true; location.hash = next.getAttribute('href'); }
+  });
+
+  function playerView(v, list) {
+    return '<section class="player glass"><div class="stage"><div class="screen"><button class="poster" type="button" aria-label="' + esc(v.title) + ' 재생">' + art(v) + '<i class="go" aria-hidden="true"></i></button></div>' +
+      '<div class="now"><p class="cat">' + esc(emoji(v.category) + ' ' + v.category) + src(v) + '</p><h2>' + esc(v.title) + '</h2><p class="meta">' + esc(v.author) + ' · ' + date(v.createdAt) + ' · 조회 ' + (v.views || 0) + '</p><p class="desc">' + esc(v.desc) + '</p>' + tags(v.tags) + '</div></div>' +
+      '<aside class="side"><div class="side-h"><h3>재생 목록</h3><label class="sw"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '><i aria-hidden="true"></i>이어서 재생</label></div><div class="list">' + list.map(function (x) { return row(x, x.id === v.id); }).join('') + '</div></aside></section>';
+  }
+  var tags = function (t) { return t && t.length ? '<p class="tags">' + t.map(function (x) { return '<a href="#/videos?tag=' + encodeURIComponent(x) + '">#' + esc(x) + '</a>'; }).join('') + '</p>' : ''; };
+  function bindPlayer(v) {
+    $('.poster').onclick = function () { play(v); };
+    $('#auto').onchange = function () { S.auto = this.checked; try { localStorage.setItem('ov-auto', S.auto ? '1' : '0'); } catch (e) { /* 이번 방문에만 적용 */ } };
+    var on = $('.list [aria-current]'), l = $('.list');
+    if (on) l.scrollTop = on.offsetTop - l.offsetTop - 8;
+    if (S.autoplay) { S.autoplay = false; play(v); }
+  }
+
+  /* ── 페이지 ── */
+  var pages = {
+    home: function () {
+      var head = '<section class="hero"><span class="eyebrow">✨ YouTube · 구글 드라이브 영상 모음</span><h1>보고 싶은 영상,<br><span class="grad">한곳에서 이어 봅니다.</span></h1></section>';
+      if (!S.videos.length) { main.innerHTML = head + (S.loaded ? empty('🎬', '아직 영상이 없습니다', '<a href="#/admin">영상 등록</a>에서 첫 영상을 올려 주세요.') : '<div class="skel glass"></div>'); return; }
+      var v = S.videos[0];
+      main.innerHTML = head + playerView(v, S.videos.slice(0, 12)) +
+        '<section class="sec"><p class="kicker">CATEGORY</p><h2>🧭 분류로 찾기</h2><div class="cats">' + S.cats.map(function (c) { var n = S.videos.filter(function (x) { return x.category === c.name; }).length; return n ? '<a class="tile" href="#/videos?cat=' + encodeURIComponent(c.name) + '"><span aria-hidden="true">' + esc(c.emoji) + '</span><strong>' + esc(c.name) + '</strong><small>' + n + '편</small></a>' : ''; }).join('') + '</div></section>' +
+        '<section class="sec"><p class="kicker">NEW</p><h2>🎬 새로 올라온 영상</h2><div class="grid">' + S.videos.slice(0, 6).map(card).join('') + '</div></section>';
+      bindPlayer(v);
+    },
+    watch: function (id) {
+      var v = byId(id);
+      if (!v) { main.innerHTML = S.loaded ? empty('🔎', '영상을 찾지 못했습니다', '지워졌거나 숨겨진 영상일 수 있습니다. <a href="#/videos">다른 영상 찾기</a>') : '<div class="skel glass"></div>'; return; }
+      var same = S.videos.filter(function (x) { return x.category === v.category; }), rest = S.videos.filter(function (x) { return x.category !== v.category; });
+      main.innerHTML = '<h1 class="sr">' + esc(v.title) + '</h1>' + playerView(v, same.concat(rest).slice(0, 30));
+      document.title = v.title + ' · 온라인 영상관';
+      bindPlayer(v);
+    },
+    videos: function (_, q) {
+      S.cat = q.get('cat') || ''; S.tag = q.get('tag') || '';
+      main.innerHTML = '<section class="sec first"><p class="kicker">LIBRARY</p><h1 class="ttl">🔎 영상 찾기</h1><div class="glass find"><label class="sr" for="q">검색어</label><input id="q" class="in" type="search" placeholder="제목, 소개, 태그로 검색" value="' + esc(S.q) + '"><label class="sr" for="sort">정렬</label><select id="sort" class="in"><option value="new">최신순</option><option value="views">조회순</option><option value="title">제목순</option></select></div>' +
+        '<div class="chips" role="group" aria-label="분류">' + [{ name: '', emoji: '🗃️' }].concat(S.cats.filter(function (c) { return S.videos.some(function (v) { return v.category === c.name; }); })).map(function (c) { return '<button type="button" class="chip" data-c="' + esc(c.name) + '" aria-pressed="' + (c.name === S.cat) + '">' + esc(c.emoji) + ' ' + esc(c.name || '전체') + '</button>'; }).join('') + '</div><p class="found" id="found" role="status"></p><div class="grid" id="grid"></div></section>';
+      $('#sort').value = S.sort;
+      var draw = function () {
+        var k = S.q.trim().toLowerCase();
+        var l = S.videos.filter(function (v) { return (!S.cat || v.category === S.cat) && (!S.tag || v.tags.indexOf(S.tag) >= 0) && (!k || [v.title, v.desc, v.author, v.category].concat(v.tags).join(' ').toLowerCase().indexOf(k) >= 0); });
+        if (S.sort === 'views') l.sort(function (a, b) { return b.views - a.views; });
+        if (S.sort === 'title') l.sort(function (a, b) { return a.title.localeCompare(b.title, 'ko'); });
+        $('#found').innerHTML = (S.loaded || l.length ? '영상 <strong>' + l.length + '</strong>편' : '불러오는 중입니다…') + (S.tag ? ' · <button type="button" class="chip" id="untag" aria-label="' + esc(S.tag) + ' 태그 해제">#' + esc(S.tag) + ' ✕</button>' : '');
+        $('#grid').innerHTML = l.length ? l.map(card).join('') : S.loaded ? empty('🔎', '맞는 영상이 없습니다', '검색어를 줄이거나 다른 분류를 골라 주세요.') : '';
+        if (S.tag) $('#untag').onclick = function () { S.tag = ''; history.replaceState(null, '', '#/videos' + (S.cat ? '?cat=' + encodeURIComponent(S.cat) : '')); draw(); };
+      };
+      $('#q').oninput = function () { S.q = this.value; draw(); };
+      $('#sort').onchange = function () { S.sort = this.value; draw(); };
+      $$('.chip[data-c]').forEach(function (b) { b.onclick = function () { S.cat = b.dataset.c; $$('.chip[data-c]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
+      draw();
+    },
+    voices: function () {
+      main.innerHTML = '<section class="sec first"><p class="kicker">VOICES</p><h1 class="ttl">💬 후기·질문</h1><div class="two"><form class="glass form" id="pf"><h2>✍️ 글 남기기</h2><div class="seg"><label><input type="radio" name="type" value="후기" checked><span>후기</span></label><label><input type="radio" name="type" value="질문"><span>질문</span></label></div>' +
+        '<label>이름<input class="in" name="name" maxlength="20" required><small>가운데 글자는 O로 가려집니다.</small></label><label>소속<input class="in" name="org" maxlength="40"></label><label>내용<textarea class="in" name="text" rows="5" maxlength="1000" required></textarea></label><label>임시 비밀번호<input class="in" name="pw" type="password" minlength="4" maxlength="30" autocomplete="new-password" required><small>수정하거나 지울 때 씁니다. 평소 쓰는 비밀번호는 넣지 마세요.</small></label><input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn">등록하기</button></form><div id="posts" class="posts"><p class="found">불러오는 중입니다…</p></div></div></section>';
+      var box = $('#posts');
+      var draw = function (r) {
+        if (!box.isConnected) return;
+        box.innerHTML = r.posts.length ? r.posts.map(function (p) {
+          return '<article class="glass post" data-id="' + esc(p.id) + '"><header><span class="badge ' + (p.type === '질문' ? 'q' : '') + '">' + esc(p.type) + '</span><strong>' + esc(p.name) + '</strong><small>' + esc([p.org, date(p.createdAt)].filter(Boolean).join(' · ')) + '</small></header><p class="txt">' + esc(p.text) + '</p>' + (p.reply ? '<div class="reply"><strong>↳ 답변</strong><p class="txt">' + esc(p.reply) + '</p></div>' : '') +
+            '<div class="acts"><button type="button" data-a="edit">수정·삭제</button>' + (API.isAdmin() ? '<button type="button" data-a="reply">답변 쓰기</button><button type="button" data-a="adel">관리자 삭제</button>' : '') + '</div><div class="pane"></div></article>';
+        }).join('') : empty('💬', '첫 글을 기다립니다', '영상을 본 느낌이나 궁금한 점을 남겨 주세요.');
+      };
+      var run = function (a, d, ok) { return API.call(a, d).then(function (r) { draw(r); toast.show(ok); }).catch(fail); };
+      box.onclick = function (e) {
+        var b = e.target.closest('[data-a]'); if (!b) return;
+        var el = b.closest('.post'), id = el.dataset.id, pane = $('.pane', el), a = b.dataset.a;
+        if (a === 'edit') { pane.innerHTML = '<textarea class="in" rows="4" maxlength="1000" aria-label="내용 수정"></textarea><input class="in" type="password" placeholder="임시 비밀번호" aria-label="임시 비밀번호" autocomplete="off"><div class="acts"><button type="button" class="btn sm" data-a="save">수정 저장</button><button type="button" class="btn sm red" data-a="del">글 삭제</button></div>'; $('textarea', pane).value = $('.txt', el).textContent; $('textarea', pane).focus(); }
+        if (a === 'reply') { var old = $('.reply .txt', el); pane.innerHTML = '<textarea class="in" rows="4" maxlength="1000" aria-label="답변"></textarea><div class="acts"><button type="button" class="btn sm" data-a="rsave">답변 저장</button></div>'; $('textarea', pane).value = old ? old.textContent : ''; $('textarea', pane).focus(); }
+        if (a === 'save') run('editPost', { id: id, pw: $('input', pane).value, text: $('textarea', pane).value }, '글을 수정했습니다');
+        if (a === 'del') run('deletePost', { id: id, pw: $('input', pane).value }, '글을 지웠습니다');
+        if (a === 'rsave') run('reply', { id: id, reply: $('textarea', pane).value }, '답변을 저장했습니다');
+        if (a === 'adel') sure(b, function () { run('adminDeletePost', { id: id }, '글을 지웠습니다'); });
+      };
+      $('#pf').onsubmit = function (e) {
+        e.preventDefault(); var f = this, b = $('.btn', f), d = Object.fromEntries(new FormData(f)); b.disabled = true;
+        API.call('addPost', d).then(function (r) { if (r.posts) draw(r); f.reset(); toast.show('글을 등록했습니다'); }).catch(fail).finally(function () { b.disabled = false; });
+      };
+      API.call('board').then(draw).catch(function (e) { if (box.isConnected) box.innerHTML = empty('⚠️', '글을 불러오지 못했습니다', esc(e.message)); });
+    },
+    admin: function () {
+      if (!API.isAdmin()) {
+        main.innerHTML = '<section class="sec first narrow"><form class="glass form" id="lf"><p class="kicker">ADMIN</p><h1 class="ttl">🔐 관리자 로그인</h1><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><button class="btn">로그인</button></form></section>';
+        $('#lf').onsubmit = function (e) { e.preventDefault(); var b = $('.btn', this); b.disabled = true; API.login(this.pw.value).then(route).catch(function (x) { b.disabled = false; fail(x); }); };
+        return;
+      }
+      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
+      if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
+      $('#uf').onsubmit = async function (e) {
+        e.preventDefault();
+        var url = $('#url').value, b = $('.btn', this), w = $('#work');
+        if (!API.parse(url)) { fail(new Error('YouTube 또는 구글 드라이브 영상 주소를 넣어 주세요.')); $('#url').focus(); return; }
+        b.disabled = true;
+        w.innerHTML = '<div class="ux u454"></div>';
+        var s = LUI.steps($('.u454', w), ['영상 정보 가져오기', '제목·소개·태그 쓰기', '분류 추천하기']);
+        try {
+          s.run(0); var info = (await API.call('info', { url: url })).info; s.done(0, info.source === 'drive' ? 'Drive' : 'YouTube');
+          s.run(1); var d = (await API.call('draft', { info: info })).draft; s.done(1, d.by === 'rule' ? '키워드 규칙' : 'AI 작성');
+          s.run(2); s.done(2, d.categories[0]);
+          if (w.isConnected) setTimeout(function () { editor(w, Object.assign({}, info, d, { category: d.categories[0] }), d.categories, [info.warning, d.note].filter(Boolean)); }, 700);
+        } catch (x) { s.stop(); w.innerHTML = ''; fail(x); if (!API.isAdmin()) route(); }
+        b.disabled = false;
+      };
+      manage();
+    },
+  };
+
+  function sure(b, fn) { // 한 번 더 눌러야 실행
+    if (b.dataset.sure) return fn();
+    var t = b.textContent; b.dataset.sure = 1; b.textContent = '한 번 더 누르면 삭제';
+    setTimeout(function () { delete b.dataset.sure; b.textContent = t; }, 3000);
+  }
+
+  function editor(w, v, rec, notes) {
+    var names = S.cats.map(function (c) { return c.name; });
+    if (names.indexOf(v.category) < 0) names.push(v.category);
+    w.innerHTML = '<form class="glass form edit" id="ef"><div class="edit-l">' + art(v) + notes.map(function (n) { return '<p class="note">💡 ' + esc(n) + '</p>'; }).join('') + '</div><div class="edit-r"><h2>' + (v.id ? '✏️ 영상 정보 수정' : '📝 초안을 확인해 주세요') + '</h2><label>제목<input class="in" name="title" maxlength="150" required></label><label>소개<textarea class="in" name="desc" rows="4" maxlength="1000"></textarea></label>' +
+      '<!-- Lucian UX/UI Prompt #029 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#029 --><div class="ux u029"></div>' +
+      '<fieldset><legend>분류</legend><div class="chips pick">' + names.map(function (n) { return '<label class="chip"><input type="radio" name="category" value="' + esc(n) + '"' + (n === v.category ? ' checked' : '') + '>' + esc(emoji(n) + ' ' + n) + (rec.indexOf(n) >= 0 ? '<em>추천' + (rec.length > 1 ? ' ' + (rec.indexOf(n) + 1) : '') + '</em>' : '') + '</label>'; }).join('') + '</div><input class="in" name="newCat" maxlength="30" placeholder="새 분류가 필요하면 입력" aria-label="새 분류 이름"></fieldset>' +
+      '<label class="check"><input type="checkbox" name="hide"' + (v.status === '숨김' ? ' checked' : '') + '>목록에서 숨기기</label><div class="acts"><button class="btn">' + (v.id ? '수정 저장' : '영상관에 등록') + '</button><button type="button" class="btn ghost" id="cancel">취소</button></div></div></form>';
+    var f = $('#ef'), ti = LUI.tagInput($('.u029', f), v.tags, 8);
+    f.title.value = v.title; f.desc.value = v.desc;
+    w.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('#cancel').onclick = function () { w.innerHTML = ''; };
+    f.onsubmit = function (e) {
+      e.preventDefault(); var b = $('.btn', f); b.disabled = true;
+      var o = { source: v.source, videoId: v.videoId, author: v.author, title: f.title.value.trim(), desc: f.desc.value.trim(), tags: ti.get(), category: f.newCat.value.trim() || f.category.value, status: f.hide.checked ? '숨김' : '공개' };
+      if (v.id) o.id = v.id;
+      API.call('saveVideo', { video: o }).then(function (r) {
+        toast.show(v.id ? '수정 내용을 저장했습니다' : '영상관에 등록했습니다', o.status === '공개' ? { action: { label: '보러 가기', onClick: function () { location.hash = '#/watch/' + r.video.id; } } } : {});
+        w.innerHTML = ''; if ($('#url')) $('#url').value = '';
+        return load().then(manage);
+      }).catch(function (x) { b.disabled = false; fail(x); });
+    };
+  }
+
+  function manage() {
+    var m = $('#mg'); if (!m) return;
+    API.call('adminVideos').then(function (r) {
+      if (!m.isConnected) return;
+      m.innerHTML = r.videos.length ? r.videos.map(function (v, i) { return '<div class="mrow">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(v.category) + ' · 조회 ' + (v.views || 0) + (v.status === '숨김' ? ' · 숨김' : '') + '</small></span><button type="button" class="link" data-e="' + i + '">수정</button><button type="button" class="link red" data-d="' + i + '">삭제</button></div>'; }).join('') : '등록한 영상이 없습니다.';
+      m.onclick = function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.e) { var v = r.videos[b.dataset.e]; editor($('#work'), v, [], []); }
+        if (b.dataset.d) sure(b, function () { API.call('deleteVideo', { id: r.videos[b.dataset.d].id }).then(function () { toast.show('영상을 목록에서 지웠습니다'); return load().then(manage); }).catch(fail); });
+      };
+    }).catch(function (e) { fail(e); if (!API.isAdmin()) route(); });
+  }
+
+  /* ── 이동과 불러오기 ── */
+  function route() {
+    var h = (location.hash || '#/').slice(2), q = h.split('?'), p = q[0].split('/'), name = p[0] || 'home';
+    if (!Object.prototype.hasOwnProperty.call(pages, name)) name = 'home';
+    var arg = ''; try { arg = decodeURIComponent(p[1] || ''); } catch (e) { /* 잘못된 주소는 빈 값으로 */ }
+    document.title = '온라인 영상관';
+    setMenu(name === 'watch' ? 'videos' : name);
+    main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
+    pages[name](arg, new URLSearchParams(q[1] || ''));
+    return name;
+  }
+  function apply(r) { S.videos = r.videos; S.cats = r.categories; }
+  function load() { return API.list().then(function (r) { apply(r); S.loaded = true; }); }
+  window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
+  $('#demo').hidden = !API.demo;
+  var c = API.cached(); if (c) apply(c);
+  var first = route(), before = JSON.stringify(S.videos);
+  load().then(function () { // 새 내용이 있을 때만, 재생 중이거나 입력 중인 화면은 건드리지 않고 다시 그립니다
+    if ((!before || JSON.stringify(S.videos) !== before || !S.videos.length) && !$('.screen iframe') && ['home', 'watch', 'videos'].indexOf(first) >= 0 && document.activeElement.id !== 'q') route();
+  }).catch(function (e) { S.loaded = true; if (!S.videos.length) main.innerHTML = empty('⚠️', '영상을 불러오지 못했습니다', esc(e.message)); else fail(e); });
+})();

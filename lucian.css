@@ -1,0 +1,186 @@
+/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   --ux-* 토큰은 cap89 팔레트에 맞춰 매핑했습니다 (cap89는 라이트 전용). */
+:root{
+  color-scheme:light;
+  --ux-page:#f8fbff; --ux-surface:#ffffff; --ux-surface-2:#f4f7ff; --ux-surface-3:#e8eefc;
+  --ux-ink:#24324a; --ux-ink-2:#667085; --ux-ink-3:#98a2b3;
+  --ux-line:rgba(36,50,74,.07); --ux-line-2:rgba(36,50,74,.15);
+  --ux-accent:#3b63f6; --ux-accent-2:#38bdf8; --ux-accent-soft:rgba(59,99,246,.12); --ux-accent-ink:#ffffff;
+  --ux-mint:#2bb39a; --ux-warn:#f59e0b; --ux-danger:#e5486b;
+  --ux-glass:rgba(255,255,255,.72); --ux-glass-line:rgba(255,255,255,.95);
+  --ux-shadow:rgba(67,89,146,.16); --ux-shadow-strong:rgba(67,89,146,.32);
+  --ux-grad:linear-gradient(100deg,#3b63f6 0%,#38bdf8 52%,#f59e0b 100%);
+  --ux-ease:cubic-bezier(.2,.8,.2,1);
+  --ux-spring:cubic-bezier(.34,1.45,.64,1);
+}
+/* 요소 공통 베이스 */
+.ux,.ux *,.ux *::before,.ux *::after{box-sizing:border-box}
+.ux{
+  font-family:var(--font);
+  color:var(--ux-ink);-webkit-font-smoothing:antialiased;letter-spacing:-.01em;
+  -webkit-tap-highlight-color:transparent;
+  word-break:keep-all;overflow-wrap:break-word;
+}
+:where(.ux) :is(button,input,textarea,select){font:inherit;color:inherit}
+:where(.ux) button{cursor:pointer}
+.ux :focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px}
+.ux [hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){
+  .ux,.ux *,.ux *::before,.ux *::after{
+    animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important;scroll-behavior:auto!important;
+  }
+}
+
+/* ───────── Lucian UX/UI Prompt #435 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#435
+   토스트 알림 — 조정: 데모 칸(340×300)·저장 버튼 대신 화면 오른쪽 아래 고정, '실행 취소' 자리를 동작 버튼(열기)으로, 오류 모양(.is-err) 추가 */
+.u435{position:fixed;right:16px;bottom:16px;z-index:50;width:min(380px,calc(100vw - 32px));height:0;pointer-events:none}
+.u435-rg{position:absolute;left:0;right:0;bottom:0;height:76px}
+.u435-t{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:11px;padding:0 8px 0 14px;border-radius:16px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line-2),0 14px 30px -14px var(--ux-shadow-strong),0 2px 6px -2px var(--ux-shadow);transform-origin:50% 100%;transform:translate3d(var(--x,0px),var(--y,0px),0) scale(var(--s,1));opacity:var(--o,1);transition:transform .62s cubic-bezier(.3,1.42,.52,1),opacity .3s var(--ux-ease);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;pointer-events:auto}
+.u435-t.is-drag{transition:opacity .3s var(--ux-ease);cursor:grabbing}
+.u435-t>*{transition:opacity .25s var(--ux-ease)}
+.u435-t.is-back>*{opacity:0}
+.u435-ic{position:relative;flex:none;width:22px;height:22px}
+.u435-ic>span{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;transition:opacity .25s var(--ux-ease),transform .45s cubic-bezier(.34,1.6,.5,1)}
+.u435-ic .ok{background:var(--ux-mint);color:var(--ux-surface)}
+.u435-t.is-err .u435-ic .ok{background:var(--ux-danger)}
+.u435-ic svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.u435-ic .ok path{stroke-dasharray:18;stroke-dashoffset:18;animation:u435-draw .4s var(--ux-ease) .22s forwards}
+.u435-t.is-in .u435-ic .ok{animation:u435-pop .5s cubic-bezier(.34,1.7,.5,1) .08s both}
+@keyframes u435-draw{to{stroke-dashoffset:0}}
+@keyframes u435-pop{from{transform:scale(.3)}}
+.u435-tx{flex:1;min-width:0;display:grid}
+.u435-tx b{grid-area:1/1;font-size:13px;line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.u435-un{flex:none;height:28px;padding:0 10px;border:0;border-radius:8px;background:var(--ux-surface-2);font-size:12.5px;font-weight:650;color:var(--ux-accent);transition:opacity .2s var(--ux-ease),transform .3s var(--ux-ease),background-color .15s}
+.u435-un:hover{background:var(--ux-surface-3)}
+.u435-x{flex:none;width:26px;height:26px;padding:0;border:0;border-radius:8px;display:grid;place-items:center;background:none;color:var(--ux-ink-3);transition:background-color .15s,color .15s}
+.u435-x:hover{background:var(--ux-surface-2);color:var(--ux-ink)}
+.u435-x svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.u435 .u435-un:focus-visible,.u435 .u435-x:focus-visible{outline:2px solid var(--ux-accent);outline-offset:1px}
+.u435-pb{position:absolute;left:16px;right:16px;bottom:0;height:2px;border-radius:2px;overflow:hidden}
+.u435-pb i{display:block;height:100%;border-radius:inherit;background:var(--ux-mint);opacity:.75;transform-origin:0 50%;animation:u435-pb linear forwards}
+.u435-t.is-err .u435-pb i{background:var(--ux-danger)}
+@keyframes u435-pb{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.u435-rg.is-paused .u435-pb i{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.u435-pb{display:none}}
+
+/* ───────── Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039
+   미끄러지는 알약 탭 — 조정: 상단 메뉴로 사용, 고정 크기 해제 */
+.u039{position:relative;width:340px;height:380px}
+.u039-tabs{position:relative;display:flex;padding:5px;border-radius:999px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line)}
+.u039-pill{position:absolute;left:0;top:5px;bottom:5px;width:var(--w,80px);border-radius:999px;background:var(--ux-ink);transform:translateX(var(--x,5px));box-shadow:0 8px 16px -10px var(--ux-shadow-strong);transition:transform .5s var(--ux-spring),width .5s var(--ux-spring)}
+.u039-tab{position:relative;flex:1;height:42px;border:0;padding:0;border-radius:999px;background:none;font-size:14px;font-weight:680;color:var(--ux-ink-2);white-space:nowrap;transition:color .35s var(--ux-ease)}
+.u039-tab[aria-selected="true"]{color:var(--ux-page)}
+.u039-tab:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.u039-panel{position:relative;height:312px;margin-top:14px;overflow:hidden;border-radius:22px}
+.u039-list{position:absolute;inset:0;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.u039-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:18px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line);transition:transform .55s var(--ux-spring),opacity .35s var(--ux-ease)}
+.u039-art{position:relative;width:52px;height:52px;flex:none;border-radius:14px;background:var(--g);overflow:hidden}
+.u039-art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.45),transparent 55%)}
+.u039-row b{display:block;font-size:15px;font-weight:700;letter-spacing:-.02em}
+.u039-row small{display:block;margin-top:3px;font-size:12.5px;color:var(--ux-ink-3)}
+.u039-row em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:650;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
+.u039-badge{margin-left:6px;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:800;background:var(--ux-accent-soft);color:var(--ux-accent);vertical-align:2px}
+
+/* ───────── Lucian UX/UI Prompt #029 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#029
+   색 태그 입력 — 조정: 부모 폭에 맞춤 */
+.u029{position:relative;width:350px}
+.u029-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 10px}
+.u029-head b{font-size:16px;font-weight:720;letter-spacing:-.02em}
+.u029-n{font-size:13px;font-weight:700;color:var(--ux-ink-3);font-variant-numeric:tabular-nums;transition:color .3s}
+.u029-n.full{color:var(--ux-warn)}
+.u029-field{display:flex;flex-wrap:wrap;align-content:flex-start;gap:7px;height:142px;padding:12px;border-radius:20px;background:var(--ux-surface);box-shadow:0 0 0 1.5px var(--ux-line-2);cursor:text;transition:box-shadow .3s var(--ux-ease)}
+.u029-field:focus-within{box-shadow:0 0 0 2px var(--ux-accent),0 0 0 6px var(--ux-accent-soft)}
+.u029-field.shake{animation:u029-shake .42s var(--ux-ease)}
+@keyframes u029-shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}}
+.u029-tag{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 6px 0 12px;border-radius:11px;background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 72%,var(--ux-ink));font-size:14px;font-weight:700;
+  animation:u029-pop .45s var(--ux-spring);transition:transform .3s var(--ux-ease),opacity .3s var(--ux-ease),box-shadow .2s}
+@keyframes u029-pop{from{transform:scale(.4);opacity:0}}
+.u029-tag.out{transform:scale(.4);opacity:0}
+.u029-tag.armed{box-shadow:0 0 0 2px var(--c);animation:u029-arm .3s var(--ux-ease)}
+@keyframes u029-arm{50%{transform:scale(1.08)}}
+.u029-x{width:22px;height:22px;border:0;padding:0;border-radius:7px;background:none;color:inherit;display:grid;place-items:center;opacity:.7}
+.u029-x:hover{opacity:1;background:color-mix(in srgb,currentColor 15%,transparent)}
+.u029-x:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.u029-x svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.u029-in{flex:1;min-width:90px;height:34px;border:0;outline:0;background:none;font-size:14.5px;color:var(--ux-ink)}
+.u029-in::placeholder{color:var(--ux-ink-3)}
+.u029-msg{height:18px;margin:8px 4px 10px;font-size:12.5px;color:var(--ux-ink-3);transition:color .3s}
+.u029-msg.warn{color:var(--ux-danger)}
+.u029-sg-row{display:flex;flex-wrap:wrap;gap:6px}
+.u029-sg{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px 0 9px;border:0;border-radius:999px;background:none;box-shadow:inset 0 0 0 1px var(--ux-line-2);font-size:13px;font-weight:620;color:var(--ux-ink-2);transition:transform .35s var(--ux-spring),opacity .3s,box-shadow .2s}
+.u029-sg:hover{box-shadow:inset 0 0 0 1px var(--ux-ink-3);color:var(--ux-ink)}
+.u029-sg:active{transform:scale(.92)}
+.u029-sg:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.u029-sg svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.u029-sg.used{opacity:.3;pointer-events:none}
+.u029-in:focus-visible{outline:none}
+
+/* ───────── Lucian UX/UI Prompt #454 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#454
+   에이전트 작업 단계 — 조정: 실제 처리 단계에 연결, 부모 폭에 맞춤 */
+.u454{position:relative;width:340px;height:300px;display:grid;place-items:center}
+.u454-c{position:relative;width:282px;padding:9px 0 0;border-radius:18px;background:var(--ux-surface);background:light-dark(var(--ux-surface),var(--ux-surface-2));box-shadow:0 0 0 1px var(--ux-line-2),0 16px 34px -20px var(--ux-shadow-strong),0 2px 6px -3px var(--ux-shadow)}
+.u454-l{position:relative;margin:0;padding:0 16px;list-style:none}
+.u454-tr{position:absolute;left:26px;top:19px;width:1.5px;height:114px;border-radius:2px;background:var(--ux-line-2);overflow:hidden}
+.u454-tr i{position:absolute;inset:0;background:var(--ux-mint);transform-origin:50% 0;transform:scaleY(var(--u454-p,0));transition:transform .6s cubic-bezier(.5,0,.2,1)}
+.u454 .u454-l:focus{outline:none}
+.u454-s{position:relative;display:flex;align-items:center;gap:12px;height:38px}
+.u454-ic{position:relative;flex:none;width:21px;height:21px;border-radius:50%;background:var(--ux-surface);background:light-dark(var(--ux-surface),var(--ux-surface-2))}
+.u454-ic>*{position:absolute;left:50%;top:50%;border-radius:50%;transition:opacity .25s var(--ux-ease),transform .5s cubic-bezier(.34,1.7,.5,1)}
+.u454-d{width:9px;height:9px;margin:-4.5px;box-shadow:inset 0 0 0 1.5px var(--ux-ink-3);opacity:.7}
+.u454-sp{width:17px;height:17px;margin:-8.5px;border:2px solid var(--ux-accent-soft);border-top-color:var(--ux-accent);opacity:0;transform:scale(.4);animation:u454-spin .7s linear infinite}
+@keyframes u454-spin{to{rotate:360deg}}
+.u454-ck{width:21px;height:21px;margin:-10.5px;display:grid;place-items:center;background:var(--ux-mint);color:var(--ux-surface);color:light-dark(#FFFFFF,var(--ux-page));opacity:0;transform:scale(.3)}
+.u454-ck svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.u454-ck path{stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset .35s var(--ux-ease) .12s}
+.u454-s[data-s="run"] .u454-d,.u454-s[data-s="done"] .u454-d{opacity:0;transform:scale(.3)}
+.u454-s[data-s="run"] .u454-sp{opacity:1;transform:none}
+.u454-s[data-s="done"] .u454-ck{opacity:1;transform:none}
+.u454-s[data-s="done"] .u454-ck path{stroke-dashoffset:0}
+.u454-t{flex:1;min-width:0;font-size:14px;font-weight:500;color:var(--ux-ink-3);white-space:nowrap;transition:color .35s var(--ux-ease)}
+.u454-s[data-s="run"] .u454-t{color:var(--ux-ink-3);background:linear-gradient(100deg,var(--ux-ink-3) 0 36%,var(--ux-ink) 50%,var(--ux-ink-3) 64% 100%);background-size:280% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:u454-sh 1.5s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes u454-sh{to{background-position:0 0}}
+.u454-s[data-s="done"] .u454-t{color:var(--ux-ink)}
+.u454-m{flex:none;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ux-ink-3);opacity:0;transform:translateX(6px);transition:opacity .3s var(--ux-ease),transform .5s cubic-bezier(.3,1.5,.5,1)}
+.u454-s[data-s="done"] .u454-m{opacity:1;transform:none;transition-delay:.15s}
+.u454-m .p{color:var(--ux-mint)}
+.u454-m .n{color:var(--ux-danger)}
+.u454-f{position:relative;display:flex;align-items:center;gap:10px;height:48px;margin-top:7px;padding:0 10px 0 16px;border-top:1px solid var(--ux-line)}
+.u454-fi{position:relative;flex:none;width:21px;height:21px}
+.u454-fi>*{position:absolute;inset:0;margin:auto;transition:opacity .25s var(--ux-ease),transform .5s cubic-bezier(.34,1.7,.5,1)}
+.u454-pu{width:7px;height:7px;border-radius:50%;background:var(--ux-accent);box-shadow:0 0 0 0 var(--ux-accent-soft);animation:u454-pulse 1.4s ease-out infinite}
+@keyframes u454-pulse{0%{box-shadow:0 0 0 0 var(--ux-accent-soft)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.u454-ok{width:21px;height:21px;fill:none;stroke:var(--ux-mint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4) rotate(-30deg)}
+.u454-fx{flex:1;min-width:0;display:grid;font-size:13.5px}
+.u454-fx>span{grid-area:1/1;display:flex;align-items:baseline;gap:6px;white-space:nowrap;transition:opacity .3s var(--ux-ease),transform .45s var(--ux-ease),filter .3s var(--ux-ease)}
+.u454-fx b{font-weight:600}
+.u454-fx small{font-size:12.5px;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
+.u454-fw b{font-weight:500;color:var(--ux-ink-2)}
+.u454-fd{opacity:0;transform:translateY(8px);filter:blur(3px)}
+.u454-re{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:9px;display:grid;place-items:center;background:none;color:var(--ux-ink-3);opacity:0;transform:scale(.6) rotate(-90deg);visibility:hidden;transition:opacity .25s var(--ux-ease),transform .5s cubic-bezier(.34,1.6,.5,1),background-color .15s,color .15s,visibility 0s linear .5s}
+.u454-re:hover{background:var(--ux-surface-2);background:light-dark(var(--ux-surface-2),var(--ux-surface-3));color:var(--ux-ink)}
+.u454-re svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-ease)}
+.u454-re:active svg{transform:rotate(-120deg)}
+.u454 .u454-re:focus-visible{outline:2px solid var(--ux-accent);outline-offset:1px}
+.u454.is-done .u454-pu{opacity:0;transform:scale(0)}
+.u454.is-done .u454-ok{opacity:1;transform:none}
+.u454.is-done .u454-fw{opacity:0;transform:translateY(-8px);filter:blur(3px)}
+.u454.is-done .u454-fd{opacity:1;transform:none;filter:none}
+.u454.is-done .u454-re{opacity:1;transform:none;visibility:visible;transition-delay:.2s,.2s,0s,0s,0s}
+.u454-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* 조정 */
+.menu.u039{width:auto;height:auto;margin-left:auto;min-width:0;border-radius:999px;box-shadow:var(--shadow-sm)}
+.menu .u039-tabs{overflow-x:auto;scrollbar-width:none}
+.menu .u039-tabs::-webkit-scrollbar{display:none}
+.menu .u039-pill{background:var(--primary)}
+.menu .u039-tab{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0 18px;font-size:15px;text-decoration:none}
+.menu .u039-tab:hover{color:var(--primary)}
+.menu .u039-tab[aria-current="page"]{color:#fff}
+.menu .u039-tab:focus-visible{outline-offset:-3px}
+@media (max-width:760px){.menu.u039{margin:0;width:100%}.menu .u039-tab{flex:1 0 auto;height:40px;padding:0 12px;font-size:14px}}
+.u029{width:100%}
+.u029-field{height:auto;min-height:60px}
+.u454{width:100%;height:auto}
+.u454-c{width:min(340px,100%)}
+.u454-live{left:0;top:0}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>온라인 영상관</title>
+<meta name="description" content="YouTube와 구글 드라이브 영상을 한곳에 모아 보는 온라인 영상관">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%233b63f6'/><path d='M38 28l36 22-36 22z' fill='white'/></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="lucian.css">
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<header class="top wrap">
+  <a class="brand" href="#/"><span class="mark" aria-hidden="true">▶</span><span>온라인 영상관</span></a>
+  <!-- Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 -->
+  <nav class="ux u039 menu" id="menu" aria-label="페이지 메뉴">
+    <div class="u039-tabs">
+      <span class="u039-pill" aria-hidden="true"></span>
+      <a class="u039-tab" href="#/" data-p="home">영상관</a>
+      <a class="u039-tab" href="#/videos" data-p="videos">영상 찾기</a>
+      <a class="u039-tab" href="#/voices" data-p="voices">후기·질문</a>
+      <a class="u039-tab" href="#/admin" data-p="admin">영상 등록</a>
+    </div>
+  </nav>
+</header>
+<p class="demo wrap" id="demo" hidden><span>🧪 <strong>체험 모드</strong>입니다. 등록한 영상과 글은 이 브라우저에만 저장됩니다.</span></p>
+<main class="wrap" id="main" tabindex="-1"></main>
+<footer class="foot">© 2026 JP Park · 배움이 이어지는 온라인 영상관</footer>
+<!-- Lucian UX/UI Prompt #435 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#435 -->
+<div class="ux u435" id="toasts"><section class="u435-rg" aria-label="알림"></section></div>
+<script src="config.js"></script><script src="sample.js"></script><script src="ui.js"></script><script src="api.js"></script><script src="app.js"></script>
+</body>
+</html>
