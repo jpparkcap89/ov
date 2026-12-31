@@ -184,3 +184,69 @@
 .u454{width:100%;height:auto}
 .u454-c{width:min(340px,100%)}
 .u454-live{left:0;top:0}
+
+/* ───────── 첫 화면과 로그인: device.yulpo.es.kr과 같은 구성 */
+/* Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228
+   커서 빛이 번지는 카드 테두리: 밝은 cap89 색에 맞춰 옮김 */
+.u228-c{--cx:-500px;--cy:-500px;--o:0;position:relative;border-radius:var(--r-lg);padding:1.5px;box-shadow:var(--shadow);
+  background:radial-gradient(260px circle at var(--cx) var(--cy),rgba(59,99,246,var(--o)),rgba(56,189,248,calc(var(--o)*.6)) 40%,transparent 72%),rgba(255,255,255,.95)}
+.u228-in{position:relative;height:100%;border-radius:24.5px;padding:22px 24px;overflow:hidden;
+  background:radial-gradient(340px circle at var(--cx) var(--cy),rgba(59,99,246,calc(var(--o)*.1)),transparent 62%),var(--tint,linear-gradient(#fdfeff,#fdfeff))}
+/* <!-- Lucian UX/UI Prompt #080 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#080 --> 동기화 로더(궤도) */
+.u080{--ux-surface:#fff;--ux-ink:#24324a;--ux-ink-3:#98a2b3;--ux-line:rgba(36,50,74,.07);--ux-accent:#3b63f6;--ux-mint:#2bb39a;--ux-danger:#e5486b;--ux-shadow-strong:rgba(67,89,146,.32);--ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1)}
+.u080{position:relative;width:340px;max-width:100%;height:330px;display:flex;flex-direction:column;align-items:center;padding:26px 24px 22px;border-radius:30px;background:radial-gradient(80% 60% at 50% 35%,color-mix(in srgb,var(--ux-accent) 14%,transparent),transparent 70%),var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -36px var(--ux-shadow-strong);overflow:hidden}
+.u080-sys{position:relative;width:230px;height:200px;flex:none}
+.u080-o{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2);transform:rotate(var(--t)) scaleY(.38);transition:transform .7s var(--ux-ease),opacity .5s}
+.u080-o::before{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--ux-ink) 14%,transparent)}
+.u080-p{position:absolute;left:0;top:0;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c);transition:opacity .4s}
+.u080.is-done .u080-p{opacity:0}
+.u080-core{position:absolute;z-index:1;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#8e9cff 40%,#3b63f6);box-shadow:0 0 30px color-mix(in srgb,var(--ux-accent) 60%,transparent);animation:u080-breath 2.2s ease-in-out infinite;display:grid;place-items:center;transition:background .5s,width .6s var(--ux-spring),height .6s var(--ux-spring),margin .6s var(--ux-spring)}
+@keyframes u080-breath{50%{transform:scale(1.08);box-shadow:0 0 44px color-mix(in srgb,var(--ux-accent) 70%,transparent)}}
+.u080-core svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.u080-core path{stroke-dasharray:30;stroke-dashoffset:30;transition:stroke-dashoffset .5s var(--ux-ease) .35s}
+.u080-wave{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:2px solid var(--ux-mint);opacity:0}
+.u080.is-done .u080-o{transform:rotate(var(--t)) scaleY(.38) scale(0);opacity:0}
+.u080.is-done .u080-core{width:84px;height:84px;margin:-42px 0 0 -42px;background:var(--ux-mint);box-shadow:0 0 0 0 transparent;animation:none}
+.u080.is-done .u080-core path{stroke-dashoffset:0}
+.u080.is-done .u080-wave{animation:u080-wave 1.1s var(--ux-ease) .3s 2}
+@keyframes u080-wave{from{transform:scale(1);opacity:.7}to{transform:scale(2.4);opacity:0}}
+.u080.is-fail .u080-core{background:var(--ux-danger);animation:none}
+.u080-msg{width:100%;text-align:center}
+.u080-t{position:relative;height:26px;width:100%;margin-top:14px;text-align:center}
+.u080-t b{position:absolute;left:0;right:0;font-size:18px;font-weight:850;letter-spacing:-.04em;transition:opacity .3s,transform .45s var(--ux-spring)}
+.u080-t b.out{opacity:0;transform:translateY(-10px)}
+.u080-t b.in{opacity:0;transform:translateY(10px)}
+.u080-sub{margin:4px 0 0;font-size:13px;font-weight:650;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.u080,.u080 *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+
+/* 첫 화면 인트로: 반투명 막이 위로 걷히고 물결 선이 아래에서 위로 지나감 (제목은 막 밖에 또렷하게) */
+#introVeil,#introTide{display:none}
+.intro #introVeil{display:block;position:fixed;inset:0;z-index:80;pointer-events:none;
+  background:linear-gradient(180deg,rgba(248,251,255,.42),rgba(255,253,247,.30));
+  backdrop-filter:blur(18px) saturate(1.15);-webkit-backdrop-filter:blur(18px) saturate(1.15);
+  -webkit-mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0) var(--tx,0px) var(--ty,0px)/var(--tw,0px) var(--th,0px) no-repeat;
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) exclude,linear-gradient(#000 0 0) var(--tx,0px) var(--ty,0px)/var(--tw,0px) var(--th,0px) no-repeat;
+  animation:veilDrain 1.9s cubic-bezier(.62,.04,.3,1) .25s both}
+@keyframes veilDrain{0%{clip-path:inset(0 0 0% 0)}100%{clip-path:inset(0 0 100% 0)}}
+.intro #introTide{display:block;position:fixed;left:0;right:0;top:0;height:0;z-index:81;pointer-events:none;animation:tideRise 1.9s cubic-bezier(.62,.04,.3,1) .25s both}
+.intro #introTide::before{content:"";position:absolute;left:-10%;right:-10%;bottom:-26px;height:52px;
+  background:radial-gradient(60% 50% at 50% 50%,rgba(59,99,246,.18),transparent 70%),linear-gradient(90deg,transparent,rgba(56,189,248,.35) 20%,rgba(59,99,246,.45) 50%,rgba(245,158,11,.30) 80%,transparent);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 52' preserveAspectRatio='none'%3E%3Cpath d='M0 26 Q30 12 60 26 T120 26 T180 26 T240 26 V30 Q210 44 180 30 T120 30 T60 30 T0 30Z' fill='%23000'/%3E%3C/svg%3E") 0 0/240px 52px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 52' preserveAspectRatio='none'%3E%3Cpath d='M0 26 Q30 12 60 26 T120 26 T180 26 T240 26 V30 Q210 44 180 30 T120 30 T60 30 T0 30Z' fill='%23000'/%3E%3C/svg%3E") 0 0/240px 52px repeat-x;
+  filter:blur(1.5px);animation:tideWave 1.1s linear infinite}
+.intro #introTide::after{content:"";position:absolute;left:0;right:0;bottom:-60px;height:60px;background:linear-gradient(180deg,rgba(59,99,246,.10),transparent)}
+@keyframes tideRise{0%{transform:translateY(100vh);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(0);opacity:0}}
+@keyframes tideWave{to{-webkit-mask-position:240px 0;mask-position:240px 0}}
+.intro #appTitle{animation:titleIn .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes titleIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#introVeil,#introTide{display:none!important}}
+/* 로그인 */
+.gate{max-width:440px;margin:7vh auto 0}
+.gate h2{margin:0 0 16px;font-size:1.3rem;line-height:1.4}
+.gate .btn{width:100%}
+.gate .hint{margin:14px 0 0}
+.gate .err{min-height:1.6em;margin:8px 0;color:#c9314f;font-size:14.5px;font-weight:600}
+.gate label{display:grid;gap:6px;font-size:15px;font-weight:700}
+.gate .hint{color:var(--muted);font-size:14px}
+.load{display:flex;justify-content:center;padding:7vh 0 32px}

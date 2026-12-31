@@ -63,10 +63,12 @@
   }
 
   /* ── 페이지 ── */
+  var LOAD = '<section class="load"><div id="sync"></div></section>', loader = null, adminRows = null;
   var pages = {
     home: function () {
+      if (!S.loaded) { main.innerHTML = LOAD; return; }
       var head = '<section class="hero"><span class="eyebrow">✨ YouTube · 구글 드라이브 영상 모음</span><h1>보고 싶은 영상,<br><span class="grad">한곳에서 이어 봅니다.</span></h1></section>';
-      if (!S.videos.length) { main.innerHTML = head + (S.loaded ? empty('🎬', '아직 영상이 없습니다', '<a href="#/admin">영상 등록</a>에서 첫 영상을 올려 주세요.') : '<div class="skel glass"></div>'); return; }
+      if (!S.videos.length) { main.innerHTML = head + (S.loaded ? empty('🎬', '아직 영상이 없습니다', '<a href="#/admin">영상 등록</a>에서 첫 영상을 올려 주세요.') : LOAD); return; }
       var v = S.videos[0];
       main.innerHTML = head + playerView(v, S.videos.slice(0, 12)) +
         '<section class="sec"><p class="kicker">CATEGORY</p><h2>🧭 분류로 찾기</h2><div class="cats">' + S.cats.map(function (c) { var n = S.videos.filter(function (x) { return x.category === c.name; }).length; return n ? '<a class="tile" href="#/videos?cat=' + encodeURIComponent(c.name) + '"><span aria-hidden="true">' + esc(c.emoji) + '</span><strong>' + esc(c.name) + '</strong><small>' + n + '편</small></a>' : ''; }).join('') + '</div></section>' +
@@ -74,14 +76,16 @@
       bindPlayer(v);
     },
     watch: function (id) {
+      if (!S.loaded) { main.innerHTML = LOAD; return; }
       var v = byId(id);
-      if (!v) { main.innerHTML = S.loaded ? empty('🔎', '영상을 찾지 못했습니다', '지워졌거나 숨겨진 영상일 수 있습니다. <a href="#/videos">다른 영상 찾기</a>') : '<div class="skel glass"></div>'; return; }
+      if (!v) { main.innerHTML = S.loaded ? empty('🔎', '영상을 찾지 못했습니다', '지워졌거나 숨겨진 영상일 수 있습니다. <a href="#/videos">다른 영상 찾기</a>') : LOAD; return; }
       var same = S.videos.filter(function (x) { return x.category === v.category; }), rest = S.videos.filter(function (x) { return x.category !== v.category; });
       main.innerHTML = '<h1 class="sr">' + esc(v.title) + '</h1>' + playerView(v, same.concat(rest).slice(0, 30));
       document.title = v.title + ' · 온라인 영상관';
       bindPlayer(v);
     },
     videos: function (_, q) {
+      if (!S.loaded) { main.innerHTML = LOAD; return; }
       S.cat = q.get('cat') || ''; S.tag = q.get('tag') || '';
       main.innerHTML = '<section class="sec first"><p class="kicker">LIBRARY</p><h1 class="ttl">🔎 영상 찾기</h1><div class="glass find"><label class="sr" for="q">검색어</label><input id="q" class="in" type="search" placeholder="제목, 소개, 태그로 검색" value="' + esc(S.q) + '"><label class="sr" for="sort">정렬</label><select id="sort" class="in"><option value="new">최신순</option><option value="views">조회순</option><option value="title">제목순</option></select></div>' +
         '<div class="chips" role="group" aria-label="분류">' + [{ name: '', emoji: '🗃️' }].concat(S.cats.filter(function (c) { return S.videos.some(function (v) { return v.category === c.name; }); })).map(function (c) { return '<button type="button" class="chip" data-c="' + esc(c.name) + '" aria-pressed="' + (c.name === S.cat) + '">' + esc(c.emoji) + ' ' + esc(c.name || '전체') + '</button>'; }).join('') + '</div><p class="found" id="found" role="status"></p><div class="grid" id="grid"></div></section>';
@@ -130,8 +134,20 @@
     },
     admin: function () {
       if (!API.isAdmin()) {
-        main.innerHTML = '<section class="sec first narrow"><form class="glass form" id="lf"><p class="kicker">ADMIN</p><h1 class="ttl">🔐 관리자 로그인</h1><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><button class="btn">로그인</button></form></section>';
-        $('#lf').onsubmit = function (e) { e.preventDefault(); var b = $('.btn', this); b.disabled = true; API.login(this.pw.value).then(route).catch(function (x) { b.disabled = false; fail(x); }); };
+        main.innerHTML = '<!-- Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 --><section class="u228-c gate"><div class="u228-in"><h2>🔐 관리자 비밀번호를 입력해 주세요</h2><form id="lf"><label>비밀번호<input class="in" type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="le" role="alert"></p><button class="btn">들어가기</button><p class="hint">영상을 등록하고 관리하는 화면입니다. 시청은 로그인 없이 할 수 있습니다.</p></form></div></section>';
+        $('#lf').onsubmit = async function (e) {
+          e.preventDefault();
+          var f = this, b = $('.btn', f), err = $('#le');
+          if (b.disabled) return;
+          b.disabled = true; b.textContent = '확인 중…'; err.textContent = '';
+          try { await API.login(f.pw.value); }
+          catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = '들어가기'; f.pw.select(); return; }
+          if (!f.isConnected) return;
+          main.innerHTML = LOAD;
+          var box = $('#sync'), l = LUI.syncLoader(box, [[0, '관리자 화면을 여는 중', '잠시만 기다려 주세요'], [1400, '등록한 영상을 불러오는 중', '제목 · 분류 · 조회 수'], [6000, '조금만 더 기다려 주세요', '자료가 많으면 시간이 걸립니다']], ['로그인했습니다', '영상을 등록할 수 있습니다']);
+          try { adminRows = await API.call('adminVideos'); await l.done(); } catch (x) { await l.fail(); }
+          if (box.isConnected) route();
+        };
         return;
       }
       main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
@@ -186,7 +202,8 @@
 
   function manage() {
     var m = $('#mg'); if (!m) return;
-    API.call('adminVideos').then(function (r) {
+    var ready = adminRows; adminRows = null;
+    (ready ? Promise.resolve(ready) : API.call('adminVideos')).then(function (r) {
       if (!m.isConnected) return;
       m.innerHTML = r.videos.length ? r.videos.map(function (v, i) { return '<div class="mrow">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(v.category) + ' · 조회 ' + (v.views || 0) + (v.status === '숨김' ? ' · 숨김' : '') + '</small></span><button type="button" class="link" data-e="' + i + '">수정</button><button type="button" class="link red" data-d="' + i + '">삭제</button></div>'; }).join('') : '등록한 영상이 없습니다.';
       m.onclick = function (e) {
@@ -206,15 +223,24 @@
     setMenu(name === 'watch' ? 'videos' : name);
     main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
     pages[name](arg, new URLSearchParams(q[1] || ''));
+    var box = $('#sync');
+    if (box && !S.loaded) loader = LUI.syncLoader(box, [[0, '구글 시트에 연결하는 중', '잠시만 기다려 주세요'], [1400, '영상 목록을 불러오는 중', '제목 · 소개 · 태그'], [3200, '분류를 정리하는 중', '재생 목록 · 새 영상'], [6000, '조금만 더 기다려 주세요', '자료가 많으면 시간이 걸립니다']], ['불러오기를 마쳤습니다', '방금 · 최신 상태']);
     return name;
   }
   function apply(r) { S.videos = r.videos; S.cats = r.categories; }
   function load() { return API.list().then(function (r) { apply(r); S.loaded = true; }); }
   window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
   $('#demo').hidden = !API.demo;
-  var c = API.cached(); if (c) apply(c);
-  var first = route(), before = JSON.stringify(S.videos);
-  load().then(function () { // 새 내용이 있을 때만, 재생 중이거나 입력 중인 화면은 건드리지 않고 다시 그립니다
-    if ((!before || JSON.stringify(S.videos) !== before || !S.videos.length) && !$('.screen iframe') && ['home', 'watch', 'videos'].indexOf(first) >= 0 && document.activeElement.id !== 'q') route();
-  }).catch(function (e) { S.loaded = true; if (!S.videos.length) main.innerHTML = empty('⚠️', '영상을 불러오지 못했습니다', esc(e.message)); else fail(e); });
+  route();
+  (async function () {
+    var bad = null;
+    try { apply(await API.list()); }
+    catch (e) { bad = e; var c = API.cached(); if (c) apply(c); } // 연결이 안 되면 지난번 목록을 보여 줍니다
+    await LUI.introDone();
+    if (loader) await (bad ? loader.fail() : loader.done());
+    S.loaded = true;
+    if ($('#sync')) route();
+    if (bad && S.videos.length) fail(bad);
+    else if (bad) main.innerHTML = empty('⚠️', '영상을 불러오지 못했습니다', esc(bad.message));
+  })();
 })();

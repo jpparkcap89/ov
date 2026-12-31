@@ -18,4 +18,4 @@ YouTube와 구글 드라이브 영상을 모아 보는 사이트입니다. 주�
 
 드라이브 영상은 **링크가 있는 모든 사용자**에게 공유해야 방문자가 볼 수 있습니다.
 
-움직이는 부품: Lucian UX/UI Prompt #029, #039, #435, #454 (MIT License © 2026 Seokwoooo)
+움직이는 부품: Lucian UX/UI Prompt #029, #039, #080, #228, #435, #454 (MIT License © 2026 Seokwoooo)
