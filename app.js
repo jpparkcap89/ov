@@ -165,7 +165,7 @@
         };
         return;
       }
-      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
+      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
       if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
       $('#uf').onsubmit = async function (e) {
         e.preventDefault();
@@ -182,7 +182,7 @@
         } catch (x) { s.stop(); w.innerHTML = ''; fail(x); if (!API.isAdmin()) route(); }
         b.disabled = false;
       };
-      manage();
+      manage(); catManage();
     },
   };
 
@@ -210,9 +210,41 @@
       API.call('saveVideo', { video: o }).then(function (r) {
         toast.show(v.id ? '수정 내용을 저장했습니다' : '영상관에 등록했습니다', o.status === '공개' ? { action: { label: '보러 가기', onClick: function () { location.hash = '#/watch/' + r.video.id; } } } : {});
         w.innerHTML = ''; if ($('#url')) $('#url').value = '';
-        return load().then(manage);
+        return load().then(function () { manage(); catManage(); });
       }).catch(function (x) { b.disabled = false; fail(x); });
     };
+  }
+
+  /* 분류 관리: 이름·아이콘·추천 키워드·순서를 고치고 한 번에 저장합니다 */
+  function catManage() {
+    var box = $('#cg'); if (!box) return;
+    API.call('adminCats').then(function (r) {
+      if (!box.isConnected) return;
+      var line = function (c, fresh) {
+        var fixed = c.name === '기타' && !fresh;
+        return '<div class="crow" data-old="' + (fresh ? '' : esc(c.name)) + '"><input class="in" data-k="emoji" maxlength="8" value="' + esc(c.emoji) + '" aria-label="아이콘"><input class="in" data-k="name" maxlength="30" value="' + esc(c.name) + '" placeholder="분류 이름" aria-label="분류 이름"' + (fixed ? ' readonly title="지운 분류의 영상이 모이는 곳이라 바꿀 수 없습니다"' : '') + '><input class="in" data-k="keywords" maxlength="500" value="' + esc(c.keywords) + '" placeholder="추천 키워드 (쉼표로 구분)" aria-label="추천 키워드"><small>' + (c.count || 0) + '편</small><span class="cbtn"><button type="button" class="link" data-m="-1" aria-label="위로">▲</button><button type="button" class="link" data-m="1" aria-label="아래로">▼</button>' + (fixed ? '<span class="link fix">고정</span>' : '<button type="button" class="link red" data-x="1">삭제</button>') + '</span></div>';
+      };
+      box.innerHTML = '<p class="hintline">이름을 바꾸면 그 분류의 영상도 함께 바뀌고, 지우면 영상은 ‘기타’로 옮겨집니다. <strong>저장</strong>을 눌러야 적용됩니다.</p><div id="crows">' + r.categories.map(function (c) { return line(c); }).join('') + '</div><div class="acts"><button type="button" class="btn ghost" id="cadd">＋ 분류 추가</button><button type="button" class="btn" id="csave" disabled>분류 저장</button></div>';
+      var rows = $('#crows'), saveB = $('#csave');
+      var touch = function () { saveB.disabled = false; };
+      rows.oninput = touch;
+      rows.onclick = function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var el = b.closest('.crow');
+        if (b.dataset.x) { el.remove(); touch(); return; }
+        var to = b.dataset.m === '1' ? el.nextElementSibling : el.previousElementSibling;
+        if (to) { rows.insertBefore(el, b.dataset.m === '1' ? to.nextElementSibling : to); b.focus(); touch(); }
+      };
+      $('#cadd').onclick = function () { rows.insertAdjacentHTML('beforeend', line({ name: '', emoji: '🗂️', keywords: '' }, true)); $('[data-k=name]', rows.lastElementChild).focus(); touch(); };
+      saveB.onclick = function () {
+        var list = $$('.crow', rows).map(function (el) { var o = { old: el.dataset.old }; $$('[data-k]', el).forEach(function (i) { o[i.dataset.k] = i.value.trim(); }); return o; });
+        var bad = list.findIndex(function (c, i) { return !c.name || list.some(function (d, j) { return j < i && d.name === c.name; }); });
+        if (bad >= 0) { fail(new Error(list[bad].name ? '이름이 같은 분류가 있습니다: ' + list[bad].name : '분류 이름을 입력해 주세요.')); $('[data-k=name]', rows.children[bad]).focus(); return; }
+        saveB.disabled = true; saveB.textContent = '저장 중…';
+        API.call('saveCats', { categories: list }).then(function () { toast.show('분류를 저장했습니다'); return load().then(function () { if ($('#work')) $('#work').innerHTML = ''; manage(); catManage(); }); })
+          .catch(function (x) { saveB.disabled = false; saveB.textContent = '분류 저장'; fail(x); if (!API.isAdmin()) route(); });
+      };
+    }).catch(function (e) { if (box.isConnected) box.textContent = e.message; });
   }
 
   function manage() {

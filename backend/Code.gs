@@ -52,6 +52,7 @@ function doPost(e) {
       check: () => ({}), info: () => ({ info: info_(b.url) }), draft: () => ({ draft: draft_(b.info || {}) }),
       saveVideo: () => saveVideo_(b.video || {}), deleteVideo: () => remove_('videos', VIDEO_COLS, b.id),
       adminVideos: () => ({ videos: rows_('videos', VIDEO_COLS).map(video_).reverse() }),
+      adminCats: () => ({ categories: catList_() }), saveCats: () => saveCats_(b.categories),
       reply: () => reply_(b.id, b.reply), adminDeletePost: () => remove_('board', BOARD_COLS, b.id),
     };
     const open = {
@@ -140,6 +141,48 @@ function saveVideo_(v) {
     };
     write_('videos', VIDEO_COLS, row, old && old._row);
     return { video: video_(row) };
+  });
+}
+
+function catList_() {
+  const n = {};
+  rows_('videos', VIDEO_COLS).forEach(v => { n['_' + v.category] = (n['_' + v.category] || 0) + 1; });
+  return cats_().map(c => ({ name: String(c.name), emoji: String(c.emoji), keywords: String(c.keywords), count: n['_' + c.name] || 0 }));
+}
+
+/** 분류 전체를 화면에서 정한 순서대로 저장합니다. 이름이 바뀌면 영상도 함께 바꾸고, 지운 분류의 영상은 '기타'로 옮깁니다 */
+function saveCats_(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 50) throw new Error('분류 목록이 올바르지 않습니다.');
+  const seen = {}, moved = {};
+  const next = list.map(c => {
+    const name = cut_(c.name, 30).replace(/,/g, ' ');
+    if (!name) throw new Error('분류 이름을 입력해 주세요.');
+    if (seen['_' + name]) throw new Error('이름이 같은 분류가 있습니다: ' + name);
+    seen['_' + name] = true;
+    if (c.old) moved['_' + c.old] = name;
+    return [name, cut_(c.emoji, 8) || '🗂️', cut_(c.keywords, 500)].map(safe_);
+  });
+  if (!seen['_기타']) throw new Error("'기타' 분류는 지우거나 이름을 바꿀 수 없습니다.");
+  return locked_(() => {
+    const known = {};
+    cats_().forEach(c => { known['_' + c.name] = true; });
+    const vs = rows_('videos', VIDEO_COLS);
+    // 화면을 연 뒤에 다른 곳에서 분류 이름이 바뀌었으면 덮어쓰지 않습니다
+    const lost = list.filter(c => c.old && !known['_' + c.old]);
+    if (lost.length) throw new Error('다른 곳에서 분류가 바뀌었습니다. 새로고침한 뒤 다시 시도해 주세요.');
+    if (vs.length) {
+      const col = vs.map(v => v.category);
+      const sh = sheet_('videos'), k = VIDEO_COLS.indexOf('category') + 1;
+      vs.forEach((v, i) => {
+        const to = moved['_' + col[i]] || (seen['_' + col[i]] && !known['_' + col[i]] ? col[i] : '기타');
+        if (to !== col[i]) sh.getRange(v._row, k).setValue(safe_(to));
+      });
+    }
+    const cs = sheet_('categories'), n = cs.getLastRow() - 1;
+    cs.getRange(2, 1, next.length, 3).setValues(next);
+    if (n > next.length) cs.getRange(next.length + 2, 1, n - next.length, 3).clearContent();
+    SpreadsheetApp.flush();
+    return { categories: catList_() };
   });
 }
 

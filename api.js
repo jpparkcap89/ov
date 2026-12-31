@@ -37,7 +37,7 @@ window.API = (function () {
   var db = read(localStorage, KEY, null) || { videos: SAMPLE.videos.map(function (v) { return Object.assign({ status: '공개', views: 0 }, v); }), extra: [], posts: [] };
   var save = function () { write(localStorage, KEY, db); };
   var id = function () { return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); };
-  var cats = function () { return SAMPLE.categories.concat(db.extra); };
+  var cats = function () { return db.cats || SAMPLE.categories.concat(db.extra); };
   var mask = function (n) { var c = Array.from(n.trim()); return c.length < 2 ? c.join('') : c.length === 2 ? c[0] + 'O' : c[0] + 'O'.repeat(c.length - 2) + c[c.length - 1]; };
   var posts = function () { return { posts: db.posts.map(function (p) { var q = Object.assign({}, p); delete q.pw; return q; }).reverse() }; };
   function own(d) { var p = db.posts.find(function (x) { return x.id === d.id; }); if (!p) throw new Error('글을 찾지 못했습니다.'); if (p.pw !== d.pw) throw new Error('임시 비밀번호가 맞지 않습니다.'); return p; }
@@ -63,11 +63,19 @@ window.API = (function () {
     saveVideo: async function (d) {
       var v = Object.assign({ views: 0, status: '공개' }, d.video), i = db.videos.findIndex(function (x) { return x.id === v.id; });
       if (!v.title) throw new Error('제목을 입력해 주세요.');
-      if (!cats().some(function (c) { return c.name === v.category; })) db.extra.push({ name: v.category, emoji: '🗂️' });
+      if (!cats().some(function (c) { return c.name === v.category; })) (db.cats || db.extra).push({ name: v.category, emoji: '🗂️', keywords: '' });
       if (i >= 0) db.videos[i] = v = Object.assign({}, db.videos[i], v); else { v.id = id(); v.createdAt = new Date().toISOString(); db.videos.unshift(v); }
       save(); return { video: v };
     },
     deleteVideo: async function (d) { db.videos = db.videos.filter(function (v) { return v.id !== d.id; }); save(); return {}; },
+    adminCats: async function () { return { categories: cats().map(function (c) { return Object.assign({}, c, { count: db.videos.filter(function (v) { return v.category === c.name; }).length }); }) }; },
+    saveCats: async function (d) {
+      var map = {}, names = d.categories.map(function (c) { if (c.old) map[c.old] = c.name; return c.name; });
+      if (names.some(function (n, i) { return !n || names.indexOf(n) !== i; })) throw new Error('분류 이름이 비었거나 겹칩니다.');
+      db.videos.forEach(function (v) { v.category = map[v.category] || '기타'; });
+      db.cats = d.categories.map(function (c) { return { name: c.name, emoji: c.emoji || '🗂️', keywords: c.keywords }; });
+      save(); return { categories: db.cats };
+    },
     adminVideos: async function () { return { videos: db.videos.slice() }; },
     view: async function (d) { var v = db.videos.find(function (x) { return x.id === d.id; }); if (v) { v.views++; save(); } return {}; },
     board: async function () { return posts(); },
