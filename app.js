@@ -190,7 +190,7 @@
         var s = LUI.steps($('.u454', w), ['영상 정보 가져오기', '제목·소개·태그 쓰기', '분류 추천하기']);
         try {
           s.run(0); var info = (await API.call('info', { url: url })).info; s.done(0, info.source === 'drive' ? 'Drive' : 'YouTube');
-          s.run(1); var d = (await API.call('draft', { info: info })).draft; s.done(1, d.by === 'rule' ? '키워드 규칙' : 'AI 작성');
+          s.run(1); var d = smart(info, (await API.call('draft', { info: info })).draft); s.done(1, d.by === 'rule' ? '키워드 규칙' : 'AI 작성');
           s.run(2); s.done(2, d.categories[0]);
           if (w.isConnected) setTimeout(function () { editor(w, Object.assign({}, info, d, { category: d.categories[0] }), d.categories, [info.warning].filter(Boolean)); }, 700);
         } catch (x) { s.stop(); w.innerHTML = ''; fail(x); if (!API.isAdmin()) route(); }
@@ -281,7 +281,7 @@
       if (up.off) return;
       var id = await sendFile(file, s.session, up);
       up.pct = 100; up.text = '공유를 확인하고 초안을 쓰는 중입니다…'; paintUp();
-      var info = (await API.call('uploadDone', { id: id })).info, d = (await API.call('draft', { info: info })).draft;
+      var info = (await API.call('uploadDone', { id: id })).info, d = smart(info, (await API.call('draft', { info: info })).draft);
       up.draft = d; up.info = info; paintUp();
       if ($('#work')) openUp();
       else toast.show('‘' + file.name + '’을 올렸습니다', { life: 15000, action: { label: '초안 확인', onClick: function () { location.hash = '#/admin'; } } });
@@ -343,6 +343,8 @@
     get.any = function () { return get() || urls[1] || ''; };
     return get;
   }
+
+  function smart(info, d) { return d.by === 'rule' ? RULES.suggest(info, d, S.videos) : d; }
 
   /* ── 크롬 내장 AI로 초안 쓰기 ── */
   async function aiHelper(f, v, ti, shot) {
