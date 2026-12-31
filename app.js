@@ -14,8 +14,11 @@
   var src = function (v) { return '<span class="src ' + (v.source === 'drive' ? 'is-drive' : '') + '">' + (v.source === 'drive' ? 'Drive' : 'YouTube') + '</span>'; };
   document.addEventListener('error', function (e) { if (e.target.matches && e.target.matches('.art img')) e.target.remove(); }, true);
 
-  function card(v) {
-    return '<a class="card" href="#/watch/' + encodeURIComponent(v.id) + '">' + art(v) + src(v) + '<span class="card-b"><span class="cat">' + esc(emoji(v.category) + ' ' + v.category) + '</span><strong>' + esc(v.title) + '</strong><small>' + esc(v.author) + ' · 조회 ' + (v.views || 0) + '</small></span></a>';
+  // 추천: 관리자가 고른 영상, 인기: 조회 수가 많은 영상
+  var picks = function () { return S.videos.filter(function (v) { return v.pick; }); };
+  var hots = function (n) { return S.videos.filter(function (v) { return v.views > 0; }).sort(function (a, b) { return b.views - a.views; }).slice(0, n); };
+  function card(v, rank) {
+    return '<a class="card" href="#/watch/' + encodeURIComponent(v.id) + '">' + art(v) + src(v) + (v.pick ? '<span class="pick">⭐ 추천</span>' : '') + (rank ? '<span class="rank">' + rank + '</span>' : '') + '<span class="card-b"><span class="cat">' + esc(emoji(v.category) + ' ' + v.category) + '</span><strong>' + esc(v.title) + '</strong><small>' + esc(v.author) + ' · 조회 ' + (v.views || 0) + '</small></span></a>';
   }
   function row(v, on) {
     return '<a class="row" href="#/watch/' + encodeURIComponent(v.id) + '"' + (on ? ' aria-current="true"' : '') + '>' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + (on ? '지금 영상' : esc(v.category)) + '</small></span></a>';
@@ -79,6 +82,9 @@
 
   /* ── 페이지 ── */
   var LOAD = '<section class="load"><div id="sync"></div></section>', loader = null, adminRows = null;
+  function shelf(en, ko, list, cat, ranked) {
+    return list.length ? '<section class="sec"><p class="kicker">' + en + '</p><div class="shelf-h"><h2>' + ko + '</h2><a href="#/videos?cat=' + cat + '">모두 보기 →</a></div><div class="grid">' + list.map(function (v, i) { return card(v, ranked ? i + 1 : 0); }).join('') + '</div></section>' : '';
+  }
   var pages = {
     home: function () {
       if (!S.loaded) { main.innerHTML = LOAD; return; }
@@ -86,8 +92,9 @@
       if (!S.videos.length) { main.innerHTML = head + (S.loaded ? empty('🎬', '아직 영상이 없습니다', '<a href="#/admin">영상 등록</a>에서 첫 영상을 올려 주세요.') : LOAD); return; }
       var v = S.videos[0];
       main.innerHTML = head + playerView(v, S.videos.slice(0, 12)) +
+        shelf('PICK', '⭐ 추천 영상', picks().slice(0, 6), '*pick') + shelf('POPULAR', '🔥 인기 영상', hots(6), '*hot', true) +
         '<section class="sec"><p class="kicker">CATEGORY</p><h2>🧭 분류로 찾기</h2><div class="cats">' + S.cats.map(function (c) { var n = S.videos.filter(function (x) { return x.category === c.name; }).length; return n ? '<a class="tile" href="#/videos?cat=' + encodeURIComponent(c.name) + '"><span aria-hidden="true">' + esc(c.emoji) + '</span><strong>' + esc(c.name) + '</strong><small>' + n + '편</small></a>' : ''; }).join('') + '</div></section>' +
-        '<section class="sec"><p class="kicker">NEW</p><h2>🎬 새로 올라온 영상</h2><div class="grid">' + S.videos.slice(0, 6).map(card).join('') + '</div></section>';
+        '<section class="sec"><p class="kicker">NEW</p><h2>🎬 새로 올라온 영상</h2><div class="grid">' + S.videos.slice(0, 6).map(function (x) { return card(x); }).join('') + '</div></section>';
       bindPlayer(v);
     },
     watch: function (id) {
@@ -103,15 +110,17 @@
       if (!S.loaded) { main.innerHTML = LOAD; return; }
       S.cat = q.get('cat') || ''; S.tag = q.get('tag') || '';
       main.innerHTML = '<section class="sec first"><p class="kicker">LIBRARY</p><h1 class="ttl">🔎 영상 찾기</h1>' +
-        '<div class="chips" role="group" aria-label="분류">' + [{ name: '', emoji: '🗃️' }].concat(S.cats.filter(function (c) { return S.videos.some(function (v) { return v.category === c.name; }); })).map(function (c) { return '<button type="button" class="chip" data-c="' + esc(c.name) + '" aria-pressed="' + (c.name === S.cat) + '">' + esc(c.emoji) + ' ' + esc(c.name || '전체') + '</button>'; }).join('') + '</div><div class="glass find"><label class="sr" for="q">검색어</label><input id="q" class="in" type="search" placeholder="제목, 소개, 태그로 검색" value="' + esc(S.q) + '"><label class="sr" for="sort">정렬</label><select id="sort" class="in"><option value="new">최신순</option><option value="views">조회순</option><option value="title">제목순</option></select></div><p class="found" id="found" role="status"></p><div class="grid" id="grid"></div></section>';
+        '<div class="chips" role="group" aria-label="분류">' + [{ name: '', emoji: '🗃️' }].concat(picks().length ? { name: '*pick', emoji: '⭐', label: '추천' } : [], hots(1).length ? { name: '*hot', emoji: '🔥', label: '인기' } : [], S.cats.filter(function (c) { return S.videos.some(function (v) { return v.category === c.name; }); })).map(function (c) { return '<button type="button" class="chip" data-c="' + esc(c.name) + '" aria-pressed="' + (c.name === S.cat) + '">' + esc(c.emoji) + ' ' + esc(c.label || c.name || '전체') + '</button>'; }).join('') + '</div><div class="glass find"><label class="sr" for="q">검색어</label><input id="q" class="in" type="search" placeholder="제목, 소개, 태그로 검색" value="' + esc(S.q) + '"><label class="sr" for="sort">정렬</label><select id="sort" class="in"><option value="new">최신순</option><option value="views">인기순</option><option value="title">제목순</option></select></div><p class="found" id="found" role="status"></p><div class="grid" id="grid"></div></section>';
       $('#sort').value = S.sort;
       var draw = function () {
         var k = S.q.trim().toLowerCase();
-        var l = S.videos.filter(function (v) { return (!S.cat || v.category === S.cat) && (!S.tag || v.tags.indexOf(S.tag) >= 0) && (!k || [v.title, v.desc, v.author, v.category].concat(v.tags).join(' ').toLowerCase().indexOf(k) >= 0); });
-        if (S.sort === 'views') l.sort(function (a, b) { return b.views - a.views; });
-        if (S.sort === 'title') l.sort(function (a, b) { return a.title.localeCompare(b.title, 'ko'); });
+        var hot = S.cat === '*hot';
+        $('#sort').disabled = hot;
+        var l = (hot ? hots(20) : S.cat === '*pick' ? picks() : S.videos).filter(function (v) { return (!S.cat || S.cat[0] === '*' || v.category === S.cat) && (!S.tag || v.tags.indexOf(S.tag) >= 0) && (!k || [v.title, v.desc, v.author, v.category].concat(v.tags).join(' ').toLowerCase().indexOf(k) >= 0); });
+        if (hot) { /* 이미 조회 수 순서 */ } else if (S.sort === 'views') l.sort(function (a, b) { return b.views - a.views; });
+        else if (S.sort === 'title') l.sort(function (a, b) { return a.title.localeCompare(b.title, 'ko'); });
         $('#found').innerHTML = (S.loaded || l.length ? '영상 <strong>' + l.length + '</strong>편' : '불러오는 중입니다…') + (S.tag ? ' · <button type="button" class="chip" id="untag" aria-label="' + esc(S.tag) + ' 태그 해제">#' + esc(S.tag) + ' ✕</button>' : '');
-        $('#grid').innerHTML = l.length ? l.map(card).join('') : S.loaded ? empty('🔎', '맞는 영상이 없습니다', '검색어를 줄이거나 다른 분류를 골라 주세요.') : '';
+        $('#grid').innerHTML = l.length ? l.map(function (v, i) { return card(v, hot ? i + 1 : 0); }).join('') : S.loaded ? empty('🔎', '맞는 영상이 없습니다', '검색어를 줄이거나 다른 분류를 골라 주세요.') : '';
         if (S.tag) $('#untag').onclick = function () { S.tag = ''; history.replaceState(null, '', '#/videos' + (S.cat ? '?cat=' + encodeURIComponent(S.cat) : '')); draw(); };
       };
       $('#q').oninput = function () { S.q = this.value; draw(); };
@@ -198,14 +207,14 @@
     w.innerHTML = '<form class="glass form edit" id="ef"><div class="edit-l">' + art(v) + notes.map(function (n) { return '<p class="note">💡 ' + esc(n) + '</p>'; }).join('') + '</div><div class="edit-r"><h2>' + (v.id ? '✏️ 영상 정보 수정' : '📝 초안을 확인해 주세요') + '</h2><label>제목<input class="in" name="title" maxlength="150" required></label><label>소개<textarea class="in" name="desc" rows="4" maxlength="1000"></textarea></label>' +
       '<!-- Lucian UX/UI Prompt #029 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#029 --><div class="ux u029"></div>' +
       '<fieldset><legend>분류</legend><div class="chips pick">' + names.map(function (n) { return '<label class="chip"><input type="radio" name="category" value="' + esc(n) + '"' + (n === v.category ? ' checked' : '') + '>' + esc(emoji(n) + ' ' + n) + (rec.indexOf(n) >= 0 ? '<em>추천' + (rec.length > 1 ? ' ' + (rec.indexOf(n) + 1) : '') + '</em>' : '') + '</label>'; }).join('') + '</div><input class="in" name="newCat" maxlength="30" placeholder="새 분류가 필요하면 입력" aria-label="새 분류 이름"></fieldset>' +
-      '<label class="check"><input type="checkbox" name="hide"' + (v.status === '숨김' ? ' checked' : '') + '>목록에서 숨기기</label><div class="acts"><button class="btn">' + (v.id ? '수정 저장' : '영상관에 등록') + '</button><button type="button" class="btn ghost" id="cancel">취소</button></div></div></form>';
+      '<label class="check"><input type="checkbox" name="hide"' + (v.status === '숨김' ? ' checked' : '') + '>목록에서 숨기기</label><label class="check"><input type="checkbox" name="pick"' + (v.pick ? ' checked' : '') + '>⭐ 추천 영상으로 표시</label><div class="acts"><button class="btn">' + (v.id ? '수정 저장' : '영상관에 등록') + '</button><button type="button" class="btn ghost" id="cancel">취소</button></div></div></form>';
     var f = $('#ef'), ti = LUI.tagInput($('.u029', f), v.tags, 8);
     f.title.value = v.title; f.desc.value = v.desc;
     w.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('#cancel').onclick = function () { w.innerHTML = ''; };
     f.onsubmit = function (e) {
       e.preventDefault(); var b = $('.btn', f); b.disabled = true;
-      var o = { source: v.source, videoId: v.videoId, author: v.author, title: f.title.value.trim(), desc: f.desc.value.trim(), tags: ti.get(), category: f.newCat.value.trim() || f.category.value, status: f.hide.checked ? '숨김' : '공개' };
+      var o = { source: v.source, videoId: v.videoId, author: v.author, title: f.title.value.trim(), desc: f.desc.value.trim(), tags: ti.get(), category: f.newCat.value.trim() || f.category.value, status: f.hide.checked ? '숨김' : '공개', pick: f.pick.checked };
       if (v.id) o.id = v.id;
       API.call('saveVideo', { video: o }).then(function (r) {
         toast.show(v.id ? '수정 내용을 저장했습니다' : '영상관에 등록했습니다', o.status === '공개' ? { action: { label: '보러 가기', onClick: function () { location.hash = '#/watch/' + r.video.id; } } } : {});
@@ -273,10 +282,15 @@
     var ready = adminRows; adminRows = null;
     (ready ? Promise.resolve(ready) : API.call('adminVideos')).then(function (r) {
       if (!m.isConnected) return;
-      m.innerHTML = r.videos.length ? r.videos.map(function (v, i) { return '<div class="mrow">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(v.category) + ' · 조회 ' + (v.views || 0) + (v.status === '숨김' ? ' · 숨김' : '') + '</small></span><button type="button" class="link" data-e="' + i + '">수정</button><button type="button" class="link red" data-d="' + i + '">삭제</button></div>'; }).join('') : '등록한 영상이 없습니다.';
+      m.innerHTML = r.videos.length ? r.videos.map(function (v, i) { return '<div class="mrow">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(v.category) + ' · 조회 ' + (v.views || 0) + (v.status === '숨김' ? ' · 숨김' : '') + '</small></span><button type="button" class="star" data-s="' + i + '" aria-pressed="' + !!v.pick + '" title="추천 영상으로 표시" aria-label="추천">★</button><button type="button" class="link" data-e="' + i + '">수정</button><button type="button" class="link red" data-d="' + i + '">삭제</button></div>'; }).join('') : '등록한 영상이 없습니다.';
       m.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.e) { var v = r.videos[b.dataset.e]; editor($('#work'), v, [], []); }
+        if (b.dataset.s) {
+          var x = r.videos[b.dataset.s], on = !x.pick, set = function (o) { x.pick = o; b.setAttribute('aria-pressed', o); var w = byId(x.id); if (w) w.pick = o; };
+          set(on); b.disabled = true;
+          API.call('pick', { id: x.id, on: on }).then(function () { toast.show(on ? '추천 영상에 올렸습니다' : '추천에서 내렸습니다'); }).catch(function (err) { set(!on); fail(err); }).finally(function () { b.disabled = false; });
+        }
         if (b.dataset.d) sure(b, function () { API.call('deleteVideo', { id: r.videos[b.dataset.d].id }).then(function () { toast.show('영상을 목록에서 지웠습니다'); return load().then(manage); }).catch(fail); });
       };
     }).catch(function (e) { fail(e); if (!API.isAdmin()) route(); });

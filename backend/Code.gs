@@ -14,7 +14,7 @@ const DEFAULT_MODEL = 'gemini-3.8-flash';
 const VIDEO_CLIP_SECONDS = 600;   // AI가 살펴볼 앞부분 길이(초)
 const SESSION_SECONDS = 21600;    // 관리자 로그인 유지 시간(6시간)
 
-const VIDEO_COLS = ['id', 'source', 'videoId', 'title', 'desc', 'tags', 'category', 'author', 'status', 'views', 'createdAt'];
+const VIDEO_COLS = ['id', 'source', 'videoId', 'title', 'desc', 'tags', 'category', 'author', 'status', 'views', 'createdAt', 'pick'];
 const BOARD_COLS = ['id', 'type', 'name', 'org', 'text', 'pwHash', 'reply', 'createdAt'];
 const CAT_COLS = ['name', 'emoji', 'keywords'];
 
@@ -52,6 +52,7 @@ function doPost(e) {
       check: () => ({}), info: () => ({ info: info_(b.url) }), draft: () => ({ draft: draft_(b.info || {}) }),
       saveVideo: () => saveVideo_(b.video || {}), deleteVideo: () => remove_('videos', VIDEO_COLS, b.id),
       adminVideos: () => ({ videos: rows_('videos', VIDEO_COLS).map(video_).reverse() }),
+      pick: () => pick_(b.id, b.on),
       adminCats: () => ({ categories: catList_() }), saveCats: () => saveCats_(b.categories, b.moves),
       reply: () => reply_(b.id, b.reply), adminDeletePost: () => remove_('board', BOARD_COLS, b.id),
     };
@@ -118,7 +119,7 @@ function video_(r) {
   return {
     id: String(r.id), source: r.source, videoId: String(r.videoId), title: String(r.title), desc: String(r.desc),
     tags: String(r.tags).split(',').map(s => s.trim()).filter(String), category: String(r.category),
-    author: String(r.author), status: r.status || '공개', views: Number(r.views) || 0, createdAt: iso_(r.createdAt),
+    author: String(r.author), status: r.status || '공개', views: Number(r.views) || 0, createdAt: iso_(r.createdAt), pick: r.pick === 'Y',
   };
 }
 
@@ -138,10 +139,28 @@ function saveVideo_(v) {
       desc: cut_(v.desc, 1000), tags: (v.tags || []).map(t => cut_(t, 20).replace(/[,#]/g, '')).filter(String).slice(0, 8).join(','),
       category: category, author: cut_(v.author, 80), status: v.status === '숨김' ? '숨김' : '공개',
       views: old ? Number(old.views) || 0 : 0, createdAt: old ? old.createdAt : new Date(),
+      pick: v.pick === undefined && old ? old.pick : v.pick ? 'Y' : '',
     };
+    pickHeader_();
     write_('videos', VIDEO_COLS, row, old && old._row);
     return { video: video_(row) };
   });
+}
+
+/** 추천 표시를 켜고 끕니다 */
+function pick_(id, on) {
+  return locked_(() => {
+    const r = rows_('videos', VIDEO_COLS).find(x => String(x.id) === String(id));
+    if (!r) throw new Error('영상을 찾지 못했습니다.');
+    pickHeader_();
+    sheet_('videos').getRange(r._row, VIDEO_COLS.indexOf('pick') + 1).setValue(on ? 'Y' : '');
+    return {};
+  });
+}
+/** 처음 만든 시트에는 pick 열 제목이 없어 한 번 채워 줍니다 */
+function pickHeader_() {
+  const c = sheet_('videos').getRange(1, VIDEO_COLS.indexOf('pick') + 1);
+  if (!c.getValue()) c.setValue('pick').setFontWeight('bold');
 }
 
 function catList_() {

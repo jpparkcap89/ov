@@ -78,6 +78,7 @@ window.API = (function () {
       save(); return { categories: db.cats };
     },
     adminVideos: async function () { return { videos: db.videos.slice() }; },
+    pick: async function (d) { db.videos.find(function (x) { return x.id === d.id; }).pick = !!d.on; save(); return {}; },
     view: async function (d) { var v = db.videos.find(function (x) { return x.id === d.id; }); if (v) { v.views++; save(); } return {}; },
     board: async function () { return posts(); },
     addPost: async function (d) {
