@@ -51,9 +51,10 @@
     if (next) { S.autoplay = true; location.hash = next.getAttribute('href'); }
   });
 
+  var links = function (t) { return esc(t).replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>'; }); };
   function playerView(v, list) {
     return '<section class="player glass"><div class="stage"><div class="screen"><button class="poster" type="button" aria-label="' + esc(v.title) + ' 재생">' + art(v) + '<i class="go" aria-hidden="true"></i></button></div>' +
-      '<div class="now"><p class="cat">' + esc(emoji(v.category) + ' ' + v.category) + src(v) + '</p><h2>' + esc(v.title) + '</h2><p class="meta">' + esc(v.author) + ' · ' + date(v.createdAt) + ' · 조회 ' + (v.views || 0) + '</p><p class="desc">' + esc(v.desc) + '</p>' + tags(v.tags) + '</div></div>' +
+      '<div class="now"><p class="cat">' + esc(emoji(v.category) + ' ' + v.category) + src(v) + '</p><h2>' + esc(v.title) + '</h2><p class="meta">' + esc(v.author) + ' · ' + date(v.createdAt) + ' · 조회 ' + (v.views || 0) + '</p><p class="desc">' + links(v.desc) + '</p>' + tags(v.tags) + '</div></div>' +
       '<aside class="side"><div class="side-h"><h3>재생 목록</h3><label class="sw"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '><i aria-hidden="true"></i>이어서 재생</label></div><div class="list">' + list.map(function (x) { return row(x, x.id === v.id); }).join('') + '</div></aside></section>';
   }
   var tags = function (t) { return t && t.length ? '<p class="tags">' + t.map(function (x) { return '<a href="#/videos?tag=' + encodeURIComponent(x) + '">#' + esc(x) + '</a>'; }).join('') + '</p>' : ''; };
@@ -174,12 +175,15 @@
         };
         return;
       }
-      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소나 파일만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="upbox"></div><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
+      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소나 파일만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube · 구글 드라이브 · Facebook · Instagram · X · Threads 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="upbox"></div><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
       if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
       $('#uf').onsubmit = async function (e) {
         e.preventDefault();
         var url = $('#url').value, b = $('.btn', this), w = $('#work');
-        if (!API.parse(url)) { fail(new Error('YouTube 또는 구글 드라이브 영상 주소를 넣어 주세요.')); $('#url').focus(); return; }
+        SNS = snsOf(url);
+        if (SNS) { snsGuide(w); return; }
+        if ($('.sns', w)) w.innerHTML = '';
+        if (!API.parse(url)) { fail(new Error('YouTube, 구글 드라이브, Facebook, Instagram, X, Threads 영상 주소를 넣어 주세요.')); $('#url').focus(); return; }
         b.disabled = true;
         w.innerHTML = '<div class="ux u454"></div>';
         var s = LUI.steps($('.u454', w), ['영상 정보 가져오기', '제목·소개·태그 쓰기', '분류 추천하기']);
@@ -191,10 +195,30 @@
         } catch (x) { s.stop(); w.innerHTML = ''; fail(x); if (!API.isAdmin()) route(); }
         b.disabled = false;
       };
-      paintUp(); if (UP && UP.info) openUp();
+      SNS = null; paintUp(); if (UP && UP.info) openUp();
       manage(); catManage();
     },
   };
+
+  /* ── SNS 영상: 주소만으로는 가져올 수 없어, 저장해 둔 파일을 올리고 출처를 함께 남깁니다 ── */
+  var SNS = null;
+  function snsOf(url) {
+    var u; try { u = new URL(String(url).trim()); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    var hit = [['Facebook', /(^|\.)(facebook\.com|fb\.watch)$/], ['Instagram', /(^|\.)instagram\.com$/], ['X', /(^|\.)(x|twitter)\.com$/], ['Threads', /(^|\.)threads\.(net|com)$/]].find(function (s) { return s[1].test(u.hostname); });
+    if (!hit) return null;
+    // 게시물을 가리키는 값만 남기고 추적용 꼬리표는 뗍니다
+    Array.from(u.searchParams.keys()).forEach(function (k) { if (['v', 'story_fbid', 'id', 'fbid'].indexOf(k) < 0) u.searchParams.delete(k); });
+    u.hash = '';
+    return { name: hit[0], url: u.href };
+  }
+  function snsGuide(w) {
+    var s = SNS;
+    w.innerHTML = '<section class="glass sns"><h2>📥 ' + s.name + ' 영상은 파일로 올려 주세요</h2><p>' + s.name + ' 영상은 주소만으로 가져올 수 없습니다. 기기에 저장한 영상 파일을 고르면 드라이브에 올리고 초안을 만들며, 소개 글에 출처 주소를 넣어 드립니다.</p><p class="note">💡 직접 만들었거나 게시자의 허락을 받은 영상만 올려 주세요.</p><div class="acts"><button type="button" class="btn" id="snsfile">영상 파일 고르기</button><a class="btn ghost" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">원본 게시물 열기</a><button type="button" class="link" id="snsno">취소</button></div></section>';
+    $('#snsfile').onclick = function () { var f = $('#file'); if (f) f.click(); else fail(new Error('지금 올리는 파일이 끝난 뒤에 골라 주세요.')); };
+    $('#snsno').onclick = function () { SNS = null; w.innerHTML = ''; };
+    w.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
 
   /* ── 파일 올리기: 다른 메뉴로 옮겨도 계속 올라가고, 끝나면 초안을 엽니다 ── */
   var UP = null;
@@ -261,8 +285,8 @@
   async function startUp(file) {
     var mime = file.type || ({ mkv: 'video/x-matroska', avi: 'video/x-msvideo', mov: 'video/quicktime', mp4: 'video/mp4', wmv: 'video/x-ms-wmv' })[file.name.split('.').pop().toLowerCase()] || '';
     if (mime.indexOf('video/') !== 0) { fail(new Error('동영상 파일만 올릴 수 있습니다.')); return; }
-    var up = UP = { name: file.name, pct: 0, text: '드라이브 폴더를 준비하는 중입니다…', stop: function () { up.off = true; UP = null; paintUp(); } };
-    if ($('#work')) $('#work').innerHTML = '';
+    var up = UP = { name: file.name, from: SNS, pct: 0, text: '드라이브 폴더를 준비하는 중입니다…', stop: function () { up.off = true; UP = null; paintUp(); } };
+    SNS = null; if ($('#work')) $('#work').innerHTML = '';
     paintUp();
     try {
       var s = await API.call('uploadStart', { name: file.name, size: file.size, mime: mime });
@@ -276,7 +300,11 @@
     } catch (e) { if (up.off) return; UP = null; paintUp(); fail(e); if ($('#work') && !API.isAdmin()) route(); }
   }
   function openUp() {
-    var i = UP.info, d = UP.draft; UP = null;
+    var i = UP.info, d = UP.draft, from = UP.from; UP = null;
+    if (from) {
+      i = Object.assign({}, i, { author: from.name });
+      d = Object.assign({}, d, { desc: (d.desc.slice(0, 990 - from.url.length) + '\n출처: ' + from.url).trim() });
+    }
     editor($('#work'), Object.assign({}, i, d, { category: d.categories[0] }), d.categories, [i.warning, d.note].filter(Boolean));
     var note = document.createElement('p'), n = 0; note.className = 'note'; note.textContent = '⏳ 드라이브가 재생용으로 변환하고 있습니다. 기다리지 않고 등록하셔도 됩니다.';
     $('.edit-l').insertBefore(note, $('.edit-l .note'));
