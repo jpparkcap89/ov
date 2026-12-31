@@ -167,6 +167,8 @@ window.LUI = (function () {
       root.querySelectorAll('.u039-tab').forEach(function (a) {
         if (a.dataset.p === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
+      var on = root.querySelector('[aria-current="page"]'), bar = root.querySelector('.u039-tabs');
+      if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; // 좁은 화면에서 지금 메뉴가 보이게
       move(!first); first = false;
     };
   }

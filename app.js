@@ -9,7 +9,7 @@
   var emoji = function (n) { return (S.cats.find(function (c) { return c.name === n; }) || {}).emoji || '📁'; };
   var date = function (s) { var d = new Date(s); return isNaN(d) ? '' : d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.'; };
   var byId = function (id) { return S.videos.find(function (v) { return v.id === id; }); };
-  var thumb = function (v) { return v.source === 'youtube' ? 'https://i.ytimg.com/vi/' + encodeURIComponent(v.videoId) + '/hqdefault.jpg' : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(v.videoId) + '&sz=w640'; };
+  var thumb = function (v) { return v.thumb ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(v.thumb) + '&sz=w1280' : v.source === 'youtube' ? 'https://i.ytimg.com/vi/' + encodeURIComponent(v.videoId) + '/hqdefault.jpg' : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(v.videoId) + '&sz=w640'; };
   var art = function (v) { return '<span class="art"><span class="art-e" aria-hidden="true">' + esc(emoji(v.category)) + '</span><img src="' + thumb(v) + '" alt="" loading="lazy"></span>'; };
   var src = function (v) { return '<span class="src ' + (v.source === 'drive' ? 'is-drive' : '') + '">' + (v.source === 'drive' ? 'Drive' : 'YouTube') + '</span>'; };
   document.addEventListener('error', function (e) { if (e.target.matches && e.target.matches('.art img')) e.target.remove(); }, true);
@@ -53,7 +53,7 @@
 
   function playerView(v, list) {
     return '<section class="player glass"><div class="stage"><div class="screen"><button class="poster" type="button" aria-label="' + esc(v.title) + ' 재생">' + art(v) + '<i class="go" aria-hidden="true"></i></button></div>' +
-      '<div class="now"><p class="cat">' + esc(emoji(v.category) + ' ' + v.category) + src(v) + '</p><h2>' + esc(v.title) + '</h2><p class="meta">' + esc(v.author) + ' · ' + date(v.createdAt) + ' · 조회 ' + (v.views || 0) + '</p><p class="desc">' + esc(v.desc) + '</p>' + tags(v.tags) + '</div></div>' +
+      '<div class="now"><p class="cat">' + esc(emoji(v.category) + ' ' + v.category) + src(v) + '</p><h2>' + esc(v.title) + '</h2><p class="meta">' + esc(v.author) + ' · ' + date(v.createdAt) + ' · 조회 ' + (v.views || 0) + '</p><p class="desc">' + esc(v.desc) + '</p>' + tags(v.tags) + (API.isAdmin() ? '<p class="own"><a class="btn ghost sm" href="#/manage/' + encodeURIComponent(v.id) + '">✏️ 이 영상 수정·삭제</a></p>' : '') + '</div></div>' +
       '<aside class="side"><div class="side-h"><h3>재생 목록</h3><label class="sw"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '><i aria-hidden="true"></i>이어서 재생</label></div><div class="list">' + list.map(function (x) { return row(x, x.id === v.id); }).join('') + '</div></aside></section>';
   }
   var tags = function (t) { return t && t.length ? '<p class="tags">' + t.map(function (x) { return '<a href="#/videos?tag=' + encodeURIComponent(x) + '">#' + esc(x) + '</a>'; }).join('') + '</p>' : ''; };
@@ -180,8 +180,7 @@
         };
         return;
       }
-      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소나 파일만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="upbox"></div><div id="work"></div></section><section class="sec"><p class="kicker">MANAGE</p><h2>🗂️ 등록한 영상</h2><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
-      if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
+      main.innerHTML = '<section class="sec first"><p class="kicker">REGISTER</p><h1 class="ttl">🪄 주소나 파일만 넣으면 초안이 완성됩니다</h1><form class="glass find" id="uf" novalidate><label class="sr" for="url">영상 주소</label><input class="in" id="url" type="url" placeholder="YouTube 또는 구글 드라이브 영상 주소" autocomplete="off" required><button class="btn">초안 만들기</button></form><div id="upbox"></div><div id="work"></div></section><p class="after"><a class="btn ghost" href="#/manage">🗂️ 등록한 영상 수정·삭제하기</a></p>';
       $('#uf').onsubmit = async function (e) {
         e.preventDefault();
         var url = $('#url').value, b = $('.btn', this), w = $('#work');
@@ -198,7 +197,14 @@
         b.disabled = false;
       };
       paintUp(); if (UP && UP.info) openUp();
-      manage(); catManage();
+    },
+    // 영상 관리: 등록한 영상의 내용 수정·삭제·추천 표시와 분류 관리. #/manage/영상ID로 열면 그 영상의 수정 화면부터 보여 줍니다
+    manage: function (id) {
+      if (!API.isAdmin()) { pages.admin(); return; }
+      main.innerHTML = '<section class="sec first"><p class="kicker">MANAGE</p><h1 class="ttl">🗂️ 영상 관리</h1><div class="glass find"><label class="sr" for="mq">등록한 영상 검색</label><input class="in" id="mq" type="search" placeholder="제목, 분류로 등록한 영상 검색" autocomplete="off"></div><div id="work"></div><p class="found" id="mn" role="status"></p><div class="glass manage" id="mg">불러오는 중입니다…</div></section><section class="sec"><p class="kicker">CATEGORY</p><h2>🏷️ 분류 관리</h2><div class="glass catbox" id="cg">불러오는 중입니다…</div>' + (API.demo ? '' : '<button type="button" class="link" id="out">로그아웃</button>') + '</section>';
+      if ($('#out')) $('#out').onclick = function () { API.logout(); route(); };
+      $('#mq').oninput = filterRows;
+      manage(id); catManage();
     },
   };
 
@@ -267,7 +273,7 @@
   async function startUp(file) {
     var mime = file.type || ({ mkv: 'video/x-matroska', avi: 'video/x-msvideo', mov: 'video/quicktime', mp4: 'video/mp4', wmv: 'video/x-ms-wmv' })[file.name.split('.').pop().toLowerCase()] || '';
     if (mime.indexOf('video/') !== 0) { fail(new Error('동영상 파일만 올릴 수 있습니다.')); return; }
-    var up = UP = { name: file.name, pct: 0, text: '드라이브 폴더를 준비하는 중입니다…', stop: function () { up.off = true; UP = null; paintUp(); } };
+    var up = UP = { name: file.name, file: file, pct: 0, text: '드라이브 폴더를 준비하는 중입니다…', stop: function () { up.off = true; UP = null; paintUp(); } };
     if ($('#work')) $('#work').innerHTML = '';
     paintUp();
     try {
@@ -282,14 +288,14 @@
     } catch (e) { if (up.off) return; UP = null; paintUp(); fail(e); if ($('#work') && !API.isAdmin()) route(); }
   }
   function openUp() {
-    var i = UP.info, d = UP.draft; UP = null;
-    editor($('#work'), Object.assign({}, i, d, { category: d.categories[0] }), d.categories, [i.warning, d.note].filter(Boolean));
+    var i = UP.info, d = UP.draft, file = UP.file; UP = null;
+    editor($('#work'), Object.assign({}, i, d, { category: d.categories[0] }), d.categories, [i.warning, d.note].filter(Boolean), file);
     var note = document.createElement('p'), n = 0; note.className = 'note'; note.textContent = '⏳ 드라이브가 재생용으로 변환하고 있습니다. 기다리지 않고 등록하셔도 됩니다.';
     $('.edit-l').insertBefore(note, $('.edit-l .note'));
     (function check() {
       API.call('uploadState', { id: i.videoId }).then(function (r) {
         if (!note.isConnected) return;
-        if (r.ready) { note.textContent = '✅ 재생 준비가 끝났습니다.'; note.classList.add('ok'); var a = $('.edit-l .art'); a.outerHTML = art({ source: 'drive', videoId: i.videoId, category: d.categories[0] }); }
+        if (r.ready) { note.textContent = '✅ 재생 준비가 끝났습니다.'; note.classList.add('ok'); $$('.edit-l [data-auto]').forEach(function (a) { a.innerHTML = art({ source: 'drive', videoId: i.videoId, category: d.categories[0] }); }); }
         else if (++n < 40) setTimeout(check, 15000);
       }).catch(function () { /* 준비 상태 확인은 실패해도 등록에 영향 없음 */ });
     })();
@@ -301,23 +307,62 @@
     setTimeout(function () { delete b.dataset.sure; b.textContent = t; }, 3000);
   }
 
-  function editor(w, v, rec, notes) {
+  /* ── 스크린샷 고르기: 후보 세 장을 추천하고, 고른 장면을 저장할 때 함께 보냅니다 ── */
+  function shotPicker(f, v, file) {
+    var box = $('.shots', f), big = $('.shot-big', f), first = big.innerHTML, urls = [], round = 0, busy = false;
+    box.innerHTML = '<h3>📸 스크린샷 고르기</h3><div class="shot-g" role="radiogroup" aria-label="스크린샷 고르기"></div><p class="shot-s" role="status"></p><button type="button" class="btn ghost sm"></button>';
+    var g = $('.shot-g', box), st = $('.shot-s', box), b = $('button', box);
+    var add = function (html, label, auto) { g.insertAdjacentHTML('beforeend', '<label><input type="radio" name="shot" value="' + urls.length + '"><span' + (auto ? ' data-auto' : '') + '>' + html + '</span><small>' + label + '</small></label>'); };
+    var clear = function () { urls = []; g.innerHTML = ''; add(first, '지금 화면', true); urls.push(''); $('input', g).checked = true; show(); };
+    var show = function () {
+      var u = urls[+$('input:checked', g).value];
+      if (u) { big.removeAttribute('data-auto'); big.innerHTML = '<span class="art"><img src="' + u + '" alt=""></span>'; }
+      else { big.innerHTML = $('[data-auto]', g).innerHTML; big.setAttribute('data-auto', ''); }
+    };
+    var clock = function (n) { n = Math.floor(n); var h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = ('0' + n % 60).slice(-2); return h ? h + ':' + ('0' + m).slice(-2) + ':' + s : m + ':' + s; };
+    async function run() {
+      if (busy) return;
+      busy = true; b.disabled = true; clear(); st.className = 'shot-s';
+      st.textContent = file ? '장면을 고르는 중입니다…' : '드라이브에서 장면을 찾는 중입니다. 긴 영상은 1분 넘게 걸릴 수 있습니다.';
+      try {
+        await SHOTS.make(file ? { file: file } : { id: v.videoId }, round++, function (u, t) {
+          add('<span class="art"><img src="' + u + '" alt=""></span>', clock(t)); urls.push(u);
+          st.textContent = '스크린샷을 만드는 중입니다… (' + (urls.length - 1) + '/3)';
+        }, function () { return f.isConnected; });
+        st.textContent = '마음에 드는 장면을 고르면 영상관에 대표 화면으로 나옵니다.';
+      } catch (x) {
+        st.className = 'shot-s note';
+        st.textContent = /알 수 없는 요청/.test(x.message) ? 'Apps Script에 새 코드를 넣고 새 버전으로 배포하면 스크린샷을 고를 수 있습니다.' : x.message + ' 지금 화면으로 등록하셔도 됩니다.';
+      }
+      busy = false; b.disabled = false; b.textContent = '🔄 다른 장면 보기';
+    }
+    g.onchange = show; b.onclick = run; clear();
+    b.textContent = '스크린샷 3장 추천받기';
+    if (!v.id) run(); // 새로 등록할 때는 바로 추천합니다
+    return function () { return urls[+$('input:checked', g).value] || ''; };
+  }
+
+  function editor(w, v, rec, notes, file) {
     var names = S.cats.map(function (c) { return c.name; });
     if (names.indexOf(v.category) < 0) names.push(v.category);
-    w.innerHTML = '<form class="glass form edit" id="ef"><div class="edit-l">' + art(v) + notes.map(function (n) { return '<p class="note">💡 ' + esc(n) + '</p>'; }).join('') + '</div><div class="edit-r"><h2>' + (v.id ? '✏️ 영상 정보 수정' : '📝 초안을 확인해 주세요') + '</h2><label>제목<input class="in" name="title" maxlength="150" required></label><label>소개<textarea class="in" name="desc" rows="4" maxlength="1000"></textarea></label>' +
+    w.innerHTML = '<form class="glass form edit" id="ef"><div class="edit-l"><div class="shot-big" data-auto>' + art(v) + '</div><div class="shots"></div>' + notes.map(function (n) { return '<p class="note">💡 ' + esc(n) + '</p>'; }).join('') + '</div><div class="edit-r"><h2>' + (v.id ? '✏️ 영상 정보 수정' : '📝 초안을 확인해 주세요') + '</h2><label>제목<input class="in" name="title" maxlength="150" required></label><label>소개<textarea class="in" name="desc" rows="4" maxlength="1000"></textarea></label>' +
       '<!-- Lucian UX/UI Prompt #029 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#029 --><div class="ux u029"></div>' +
       '<fieldset><legend>분류</legend><div class="chips pick">' + names.map(function (n) { return '<label class="chip"><input type="radio" name="category" value="' + esc(n) + '"' + (n === v.category ? ' checked' : '') + '>' + esc(emoji(n) + ' ' + n) + (rec.indexOf(n) >= 0 ? '<em>추천' + (rec.length > 1 ? ' ' + (rec.indexOf(n) + 1) : '') + '</em>' : '') + '</label>'; }).join('') + '</div><input class="in" name="newCat" maxlength="30" placeholder="새 분류가 필요하면 입력" aria-label="새 분류 이름"></fieldset>' +
       '<label class="check"><input type="checkbox" name="hide"' + (v.status === '숨김' ? ' checked' : '') + '>목록에서 숨기기</label><label class="check"><input type="checkbox" name="pick"' + (v.pick ? ' checked' : '') + '>⭐ 추천 영상으로 표시</label><div class="acts"><button class="btn">' + (v.id ? '수정 저장' : '영상관에 등록') + '</button><button type="button" class="btn ghost" id="cancel">취소</button></div></div></form>';
     var f = $('#ef'), ti = LUI.tagInput($('.u029', f), v.tags, 8);
     f.title.value = v.title; f.desc.value = v.desc;
+    var shot = v.source === 'drive' && !API.demo ? shotPicker(f, v, file) : null;
     w.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('#cancel').onclick = function () { w.innerHTML = ''; };
     f.onsubmit = function (e) {
       e.preventDefault(); var b = $('.btn', f); b.disabled = true;
       var o = { source: v.source, videoId: v.videoId, author: v.author, title: f.title.value.trim(), desc: f.desc.value.trim(), tags: ti.get(), category: f.newCat.value.trim() || f.category.value, status: f.hide.checked ? '숨김' : '공개', pick: f.pick.checked };
       if (v.id) o.id = v.id;
+      var pic = shot ? shot() : ''; if (pic) o.shot = pic.split(',')[1];
       API.call('saveVideo', { video: o }).then(function (r) {
         toast.show(v.id ? '수정 내용을 저장했습니다' : '영상관에 등록했습니다', o.status === '공개' ? { action: { label: '보러 가기', onClick: function () { location.hash = '#/watch/' + r.video.id; } } } : {});
+        if (pic && !r.video.thumb) fail(new Error('스크린샷은 저장하지 못했습니다. Apps Script를 새 버전으로 배포했는지 확인해 주세요.'));
+        SHOTS.forget(v.videoId); adminRows = null;
         w.innerHTML = ''; if ($('#url')) $('#url').value = '';
         return load().then(function () { manage(); catManage(); });
       }).catch(function (x) { b.disabled = false; fail(x); });
@@ -377,12 +422,23 @@
     }).catch(function (e) { if (box.isConnected) box.textContent = e.message; });
   }
 
-  function manage() {
+  function filterRows() {
+    var k = $('#mq').value.trim().toLowerCase(), n = 0;
+    $$('#mg .mrow').forEach(function (el) { el.hidden = !!k && el.dataset.t.indexOf(k) < 0; if (!el.hidden) n++; });
+    $('#mn').innerHTML = '영상 <strong>' + n + '</strong>편' + (n || !k ? '' : ' · 맞는 영상이 없습니다. 검색어를 줄여 보세요.');
+  }
+  function manage(openId) {
     var m = $('#mg'); if (!m) return;
     var ready = adminRows; adminRows = null;
     (ready ? Promise.resolve(ready) : API.call('adminVideos')).then(function (r) {
       if (!m.isConnected) return;
-      m.innerHTML = r.videos.length ? r.videos.map(function (v, i) { return '<div class="mrow">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(v.category) + ' · 조회 ' + (v.views || 0) + (v.status === '숨김' ? ' · 숨김' : '') + '</small></span><button type="button" class="star" data-s="' + i + '" aria-pressed="' + !!v.pick + '" title="추천 영상으로 표시" aria-label="추천">★</button><button type="button" class="link" data-e="' + i + '">수정</button><button type="button" class="link red" data-d="' + i + '">삭제</button></div>'; }).join('') : '등록한 영상이 없습니다.';
+      m.innerHTML = r.videos.length ? r.videos.map(function (v, i) { return '<div class="mrow" data-t="' + esc((v.title + ' ' + v.category + ' ' + v.author).toLowerCase()) + '">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(v.category) + ' · 조회 ' + (v.views || 0) + (v.status === '숨김' ? ' · 숨김' : '') + '</small></span><button type="button" class="star" data-s="' + i + '" aria-pressed="' + !!v.pick + '" title="추천 영상으로 표시" aria-label="추천">★</button><button type="button" class="link" data-e="' + i + '">수정</button><button type="button" class="link red" data-d="' + i + '">삭제</button></div>'; }).join('') : '등록한 영상이 없습니다.';
+      filterRows();
+      if (openId) {
+        history.replaceState(null, '', '#/manage');
+        var one = r.videos.find(function (v) { return v.id === openId; });
+        if (one) editor($('#work'), one, [], []); else fail(new Error('영상을 찾지 못했습니다. 이미 지워진 영상일 수 있습니다.'));
+      }
       m.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.e) { var v = r.videos[b.dataset.e]; editor($('#work'), v, [], []); }
@@ -391,7 +447,7 @@
           set(on); b.disabled = true;
           API.call('pick', { id: x.id, on: on }).then(function () { toast.show(on ? '추천 영상에 올렸습니다' : '추천에서 내렸습니다'); }).catch(function (err) { set(!on); fail(err); }).finally(function () { b.disabled = false; });
         }
-        if (b.dataset.d) sure(b, function () { API.call('deleteVideo', { id: r.videos[b.dataset.d].id }).then(function () { toast.show('영상을 목록에서 지웠습니다'); return load().then(manage); }).catch(fail); });
+        if (b.dataset.d) sure(b, function () { API.call('deleteVideo', { id: r.videos[b.dataset.d].id }).then(function () { toast.show('영상을 목록에서 지웠습니다'); $('#work').innerHTML = ''; return load().then(function () { manage(); }); }).catch(fail); });
       };
     }).catch(function (e) { fail(e); if (!API.isAdmin()) route(); });
   }
@@ -408,6 +464,7 @@
     var arg = ''; try { arg = decodeURIComponent(p[1] || ''); } catch (e) { /* 잘못된 주소는 빈 값으로 */ }
     document.title = '온라인 영상관';
     $('[data-p=saver]').hidden = !SAVER || !API.isAdmin();
+    $('[data-p=manage]').hidden = !API.isAdmin();
     document.documentElement.classList.toggle('in-saver', name === 'saver');
     document.documentElement.classList.remove('saver-fill');
     setMenu(name === 'watch' ? 'videos' : name);

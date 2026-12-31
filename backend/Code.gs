@@ -16,7 +16,7 @@ const SITE_ORIGIN = 'https://movie.cap89.com';   // 파일을 올릴 수 있는 
 const UPLOAD_FOLDER_ID = '1oU57c2aMy3qiwijQcSav5B-28urRuXos'; // 올린 영상을 저장하는 드라이브 폴더 (링크가 있는 모든 사용자 보기)
 const SESSION_SECONDS = 21600;    // 관리자 로그인 유지 시간(6시간)
 
-const VIDEO_COLS = ['id', 'source', 'videoId', 'title', 'desc', 'tags', 'category', 'author', 'status', 'views', 'createdAt', 'pick'];
+const VIDEO_COLS = ['id', 'source', 'videoId', 'title', 'desc', 'tags', 'category', 'author', 'status', 'views', 'createdAt', 'pick', 'thumb'];
 const BOARD_COLS = ['id', 'type', 'name', 'org', 'text', 'pwHash', 'reply', 'createdAt'];
 const CAT_COLS = ['name', 'emoji', 'keywords'];
 
@@ -52,7 +52,8 @@ function doPost(e) {
     const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const admin = {
       check: () => ({}), info: () => ({ info: info_(b.url) }), draft: () => ({ draft: draft_(b.info || {}) }),
-      saveVideo: () => saveVideo_(b.video || {}), deleteVideo: () => remove_('videos', VIDEO_COLS, b.id),
+      saveVideo: () => saveVideo_(b.video || {}), deleteVideo: () => deleteVideo_(b.id),
+      videoMeta: () => videoMeta_(b.id), videoPiece: () => videoPiece_(b),
       adminVideos: () => ({ videos: rows_('videos', VIDEO_COLS).map(video_).reverse() }),
       uploadStart: () => uploadStart_(b), uploadDone: () => uploadDone_(b.id), uploadState: () => uploadState_(b.id),
       pick: () => pick_(b.id, b.on),
@@ -122,7 +123,7 @@ function video_(r) {
   return {
     id: String(r.id), source: r.source, videoId: String(r.videoId), title: String(r.title), desc: String(r.desc),
     tags: String(r.tags).split(',').map(s => s.trim()).filter(String), category: String(r.category),
-    author: String(r.author), status: r.status || '공개', views: Number(r.views) || 0, createdAt: iso_(r.createdAt), pick: r.pick === 'Y',
+    author: String(r.author), status: r.status || '공개', views: Number(r.views) || 0, createdAt: iso_(r.createdAt), pick: r.pick === 'Y', thumb: String(r.thumb || ''),
   };
 }
 
@@ -142,10 +143,12 @@ function saveVideo_(v) {
       desc: cut_(v.desc, 1000), tags: (v.tags || []).map(t => cut_(t, 20).replace(/[,#]/g, '')).filter(String).slice(0, 8).join(','),
       category: category, author: cut_(v.author, 80), status: v.status === '숨김' ? '숨김' : '공개',
       views: old ? Number(old.views) || 0 : 0, createdAt: old ? old.createdAt : new Date(),
-      pick: v.pick === undefined && old ? old.pick : v.pick ? 'Y' : '',
+      pick: v.pick === undefined && old ? old.pick : v.pick ? 'Y' : '', thumb: old ? String(old.thumb || '') : '',
     };
+    if (v.shot) row.thumb = saveShot_(v.shot, v.videoId);
     pickHeader_();
     write_('videos', VIDEO_COLS, row, old && old._row);
+    if (v.shot && old && old.thumb) trashShot_(old.thumb);
     return { video: video_(row) };
   });
 }
@@ -160,10 +163,57 @@ function pick_(id, on) {
     return {};
   });
 }
-/** 처음 만든 시트에는 pick 열 제목이 없어 한 번 채워 줍니다 */
+/** 처음 만든 시트에는 pick·thumb 열 제목이 없어 한 번 채워 줍니다 */
 function pickHeader_() {
-  const c = sheet_('videos').getRange(1, VIDEO_COLS.indexOf('pick') + 1);
-  if (!c.getValue()) c.setValue('pick').setFontWeight('bold');
+  ['pick', 'thumb'].forEach(n => {
+    const c = sheet_('videos').getRange(1, VIDEO_COLS.indexOf(n) + 1);
+    if (!c.getValue()) c.setValue(n).setFontWeight('bold');
+  });
+}
+
+/* ───────── 스크린샷: 관리자 화면이 영상의 필요한 부분만 받아 장면을 뽑고, 고른 한 장을 드라이브에 저장합니다 ───────── */
+
+function videoMeta_(id) {
+  if (!/^[\w-]{20,80}$/.test(id || '')) throw new Error('파일을 확인하지 못했습니다.');
+  const f = drive_('get', 'files/' + id + '?supportsAllDrives=true&fields=size,mimeType');
+  if (!/^video\//.test(f.mimeType) || !(Number(f.size) > 0)) throw new Error('동영상 파일이 아닙니다.');
+  CacheService.getScriptCache().put('vid_' + id, '1', 21600);
+  return { size: Number(f.size), mime: f.mimeType };
+}
+
+function videoPiece_(b) {
+  const from = Number(b.from), to = Number(b.to);
+  if (!(from >= 0 && to >= from && to - from < 8 * 1048576)) throw new Error('읽을 범위가 올바르지 않습니다.');
+  if (CacheService.getScriptCache().get('vid_' + b.id) !== '1') videoMeta_(b.id);
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + b.id + '?alt=media&supportsAllDrives=true', {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: 'bytes=' + from + '-' + to }, muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 206) throw new Error('드라이브에서 영상을 읽지 못했습니다. (' + res.getResponseCode() + ')');
+  return { data: Utilities.base64Encode(res.getContent()) };
+}
+
+function saveShot_(b64, videoId) {
+  if (!/^\/9j\/[A-Za-z0-9+\/=]+$/.test(b64) || b64.length > 1500000) throw new Error('스크린샷 형식이 올바르지 않습니다.');
+  const file = DriveApp.getFolderById(UPLOAD_FOLDER_ID).createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', '스크린샷_' + videoId + '.jpg'));
+  try { share_(file.getId()); } catch (e) { file.setTrashed(true); throw new Error('스크린샷을 공유하지 못했습니다. ' + e.message); }
+  return file.getId();
+}
+/** 이 앱이 만든 스크린샷만 휴지통으로 옮깁니다 */
+function trashShot_(id) {
+  try { const f = DriveApp.getFileById(id); if (/^스크린샷_.*\.jpg$/.test(f.getName())) f.setTrashed(true); }
+  catch (e) { console.warn('이전 스크린샷 정리 실패: ' + e.message); }
+}
+function deleteVideo_(id) {
+  const r = rows_('videos', VIDEO_COLS).find(x => String(x.id) === String(id));
+  const out = remove_('videos', VIDEO_COLS, id);
+  if (r && r.thumb) trashShot_(String(r.thumb));
+  return out;
+}
+
+/** 저장 도구가 붙인 "조회 1.7만회 · 공감 396개 _"와 "[video]" 같은 꼬리표를 떼어 제목을 만듭니다 */
+function titleOf_(name) {
+  return String(name).replace(/[\uE000-\uF8FF]\uFE0F?/g, '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s*\[(video|[\w-]{11})\]$/, '')
+    .replace(/^조회\s[^_]*?_\s*/, '').replace(/_+/g, ' ').replace(/\s{2,}/g, ' ').trim() || String(name);
 }
 
 function catList_() {
@@ -265,7 +315,7 @@ function infoDrive_(p) {
     }
   } catch (e) { warning = '공유 상태를 확인하지 못했습니다. 드라이브에서 공유 설정을 확인해 주세요.'; }
   return {
-    source: 'drive', videoId: p.videoId, title: f.getName().replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' ').trim(),
+    source: 'drive', videoId: p.videoId, title: titleOf_(f.getName()),
     author: '구글 드라이브', original: String(f.getDescription() || '').slice(0, 3000), warning: warning,
   };
 }
@@ -321,7 +371,7 @@ function uploadDone_(id) {
   let warning = '';
   try { share_(id); } catch (e) { warning = '공유 설정을 하지 못해 방문자가 볼 수 없습니다. 드라이브에서 직접 공유해 주세요. ' + e.message; }
   return { info: {
-    source: 'drive', videoId: id, title: f.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' ').trim(),
+    source: 'drive', videoId: id, title: titleOf_(f.name),
     author: '구글 드라이브', original: '', warning: warning, uploaded: true,
   } };
 }
@@ -344,7 +394,7 @@ function draft_(info) {
     try { return Object.assign(ruleDraft_(info), askGemini_(key, info, tries[i]), { by: tries[i], note: '' }); }
     catch (e) { last = e.message; console.warn(tries[i] + ': ' + last); }
   }
-  return Object.assign(ruleDraft_(info), { by: 'rule', note: 'AI 호출에 실패해 키워드로 초안을 만들었습니다. (' + last.slice(0, 150) + ')' });
+  return Object.assign(ruleDraft_(info), { by: 'rule', note: 'AI 호출에 실패해 키워드로 초안을 만들었습니다. (' + last.slice(0, 300) + ')' });
 }
 
 function askGemini_(key, info, mode) {
@@ -384,7 +434,10 @@ function askGemini_(key, info, mode) {
       },
     }),
   });
-  if (res.getResponseCode() !== 200) throw new Error('Gemini HTTP ' + res.getResponseCode());
+  if (res.getResponseCode() !== 200) {
+    let why = ''; try { why = JSON.parse(res.getContentText()).error.message; } catch (e) { /* 이유가 없으면 번호만 */ }
+    throw new Error('Gemini HTTP ' + res.getResponseCode() + (why ? ': ' + why : ''));
+  }
   const c = (JSON.parse(res.getContentText()).candidates || [])[0];
   const text = ((c && c.content && c.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
   if (!text) throw new Error('AI 답변이 비어 있습니다.');
